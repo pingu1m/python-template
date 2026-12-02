@@ -59,6 +59,7 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Agent PRs in Python repos** (89% smells, MSR '26): https://arxiv.org/pdf/2601.20109
 - **AI commits at scale** (22.7% of issues survive): https://arxiv.org/abs/2603.28592
 - **LLM Java smells** (+63%): https://arxiv.org/html/2510.03029v1 · **CodeSmellEval** (broad-except propensity): https://arxiv.org/pdf/2412.18989v1.pdf
+- **Error handling:** PEP 654 (`ExceptionGroup`, `except*`) https://peps.python.org/pep-0654/ · PEP 678 (`add_note`) https://peps.python.org/pep-0678/ · exhaustiveness with `assert_never` https://typing.python.org/en/latest/guides/unreachable.html · mypy `exhaustive-match` (off by default, not in `--strict`) https://github.com/python/mypy/issues/13597 · Ruff BLE001 exemptions https://docs.astral.sh/ruff/rules/blind-except/ · `returns` mypy plugin https://returns.readthedocs.io/en/latest/pages/contrib/mypy_plugins.html and `@safe` https://returns.readthedocs.io/en/0.25.0/pages/result.html
 - **Inaccurate LLM comments** (about one in five): https://arxiv.org/abs/2406.14836
 - **Comment Traps** (commented-out code copied by assistants, FSE 2026): https://arxiv.org/abs/2512.20334
 - **Ousterhout vs Martin on comments:** https://github.com/johnousterhout/aposd-vs-clean-code

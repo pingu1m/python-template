@@ -38,7 +38,7 @@ you read (Ruff's own advice). Add a group deliberately, one at a time.
 | `C90` | McCabe complexity ≤ 10 |
 | `PLR`, `PLE`, `PLW` | Pylint's refactor, error and warning rules: ≤ 5 arguments, ≤ 12 branches, ≤ 6 returns, ≤ 50 statements, magic values |
 | `BLE` + `E722` | No blind `except Exception` and no bare `except:` (PEP 8, Google; small models are measurably prone to it) |
-| `S` | Bandit's security checks (`subprocess` with untrusted input, `assert` for validation, weak hashes) |
+| `S` | Bandit's security checks (`subprocess` with untrusted input, `assert` for validation, weak hashes). `check-typed-exception` is on, so `S110`/`S112` also fail `except ValueError: pass` / `continue` and `except* ...: pass`, not only broad handlers |
 | `UP` | Current syntax for the pinned Python (3.14) |
 | `SIM`, `RET`, `C4`, `PIE`, `PERF` | Simpler equivalent forms; agents write the long way round |
 | `RUF` | Ruff's own, including `RUF100`: an unused `noqa` fails, so suppressions can't go stale |
@@ -87,12 +87,37 @@ value = compute()  # noqa: PLR2004 -- the protocol fixes this port
 
 ## Errors
 
-- Business outcomes are values: return a union and let the type checker force the caller to
-  handle it. The ledger never raises for a rejected command.
+Exceptions are Python's native error channel, and the language keeps investing in them
+(`ExceptionGroup`, `except*` and `add_note` in 3.11); it has no `Result` type. This template still
+returns values for business outcomes, because a union is the one error shape the type checker can
+make the caller handle. The tool behavior below was probed against this repo's config (Ruff
+0.17.6, basedpyright `recommended`, December 2026); sources in [sources.md](sources.md).
+
+- Business outcomes are values: return a union of frozen dataclasses, each with a stable `code`,
+  and let the type checker force the caller to handle it. The ledger never raises for a rejected
+  command. basedpyright fails a caller that reads a field without narrowing first.
+- Handle an outcome with `match`, one `case` per variant. Never `case _:` (or a defaulting `else`)
+  on an outcome or error union: basedpyright's `reportMatchNotExhaustive` then passes silently when
+  a new error code is added. Review checks this; no tool does.
+- Never return `None` for a failure. `T | None` makes the caller check, but loses the reason; `None`
+  means "absent", never "failed". No lint rule sees `except X: return None`.
+- No custom non-union `Outcome` class and no `returns` library. A class that isn't a union or enum
+  gets no exhaustiveness checking. `returns` needs a mypy-only plugin for most of its typing
+  (basedpyright gets plain generics), adds a second dialect (`bind`, `flow`), and its `@safe`
+  catches every `Exception` by default: a broad `except` no linter sees.
 - Raise only for programming errors (an invariant your own code broke) and let them crash.
 - Catch only specific exceptions, at the boundary that expects them, with the `try` as small as
   possible: `src/ledger/cli.py` catches `ValidationError` around one call. Never `except:` or
   `except Exception:` (Ruff fails both).
+- Ruff's gaps are by design: `BLE001` exempts a broad handler that re-raises (`raise`, `raise X from
+  err`) and one that logs with `exc_info` (`logger.exception`) even if it then swallows the error.
+  So: log once, at the boundary that decides the outcome; everywhere else let it propagate. A
+  handler never only logs and carries on.
+- Translating an error: `raise DomainSpecific(...) from err`. Only adding context and keeping the
+  type: `err.add_note(...)`, then `raise` (PEP 678). Data a caller must read is a typed attribute,
+  never text in the message or a note.
+- `except*` re-raises what it doesn't match, but `except* X: pass` still swallows `X`; `S110` fails
+  it here. Use groups only in the shell (`asyncio.TaskGroup`); the core has no concurrency.
 - Never `assert` to validate input; asserts vanish under `python -O` (Ruff `S101` outside tests).
 
 ## Docstrings
@@ -138,7 +163,7 @@ mechanically by tidy:
 | Magic numbers | `PLR2004` | |
 | Dead code | `F401`/`F841`, mutation testing (`no tests` mutants), the coverage of contracts | No vulture in the gate yet |
 | Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; add pylint `duplicate-code` or jscpd non-blocking if it grows |
-| Swallowed errors | `BLE001`, `E722`, `S110` | |
+| Swallowed errors | `BLE001`, `E722`, `S110`/`S112` (typed handlers too), `TRY400`, `TRY203` | Log-and-swallow with `logger.exception`, `return None` from a handler, `case _:` on an outcome union: review |
 | Untyped code, `Any` | basedpyright `recommended`, `reportAny`, `reportExplicitAny` | |
 | Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow |
 | Feature envy across layers | Import Linter | Within a layer: review |
@@ -160,6 +185,9 @@ What agents do that humans less often do, and the check for each:
 - **Docs that narrate the design journey.** "We first tried X, then switched to Y" belongs in an
   ADR or the commit. Docs and comments describe the end state.
 - **Weasel-word names.** `LedgerManager`, `AccountService`, `DataHelper`: see Naming.
-- **Broad `except` to make a failure go away.** Banned by lint; a failure is information.
+- **Broad `except` to make a failure go away.** Banned by lint; a failure is information. The
+  lint-clean variants (`logger.exception` then carry on, `return None`, `case _:`) are review's
+  job. No verified study measures how often agents do this; the rule rests on the cost of a
+  hidden failure, not on an agent rate.
 - **Weakening the check instead of fixing the code.** Suppressions need reasons, gate config is
   denied to agents, and specs and contracts are owner-approved.
