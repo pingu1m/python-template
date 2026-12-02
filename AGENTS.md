@@ -39,7 +39,9 @@ uv run lint-imports                       # architecture contracts
 
 Every PR says which one it is (the PR template asks):
 
-- **equivalence**: a refactor; behavior must not change.
+- **equivalence**: a refactor; behavior must not change. Pin behavior first (an existing spec
+  property, or a characterization test committed before the change) and say which in the PR. A
+  green type check or a tool's refactor is not evidence. One refactoring per commit.
 - **same contract**: new implementation, same spec; properties, laws and contracts must still pass.
 - **bug fix**: unchanged outside the defect; add a failing test first.
 - **new behavior**: needs a spec change in `specs/` and a contract change in `contracts/`, which only a human approves.
@@ -77,6 +79,8 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
   only sees valid values.
 - Every invariant in `specs/` has a property or law.
 - Names follow PEP 8 and say what a thing is; no `Manager`, `Service`, `Helper`, `Util`.
+- Size limits are prompts to look, not targets. Extract a function only when it has a real name
+  and one job; no one-line forwarders, no `part_two` helpers ([why](docs/code-quality.md)).
 
 ## Comments
 
