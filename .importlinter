@@ -1,0 +1,41 @@
+# Import Linter: architecture as executable policy. Human-owned (AGENTS.md no-go zones).
+# `tools/tidy.py` fails if the core-purity contract below is removed.
+[importlinter]
+root_package = ledger
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Layers: cli on shell on core
+type = layers
+layers =
+    ledger.cli
+    ledger.shell
+    ledger.core
+
+[importlinter:contract:core-is-pure]
+name = The core is pure
+type = forbidden
+source_modules =
+    ledger.core
+forbidden_modules =
+    pydantic
+    asyncio
+    concurrent
+    datetime
+    http
+    io
+    logging
+    multiprocessing
+    os
+    pathlib
+    random
+    secrets
+    shutil
+    socket
+    sqlite3
+    subprocess
+    sys
+    threading
+    time
+    urllib
+    uuid

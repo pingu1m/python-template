@@ -1,0 +1,91 @@
+"""The pure decision core of the example ledger: commands in, events out, state folded from events.
+
+Nothing here does I/O, reads a clock or draws random numbers. Import Linter enforces that (the
+`.importlinter` contracts), so the core is checked by calling functions, with nothing to fake.
+
+The shape is the decider pattern:
+
+- `decide` turns the current `Account` and a `Command` into events or a `DomainError`.
+- `evolve` folds one `Event` into the `Account`; `replay` folds a whole history.
+
+Replace the ledger with your own domain but keep that shape (the `decider-core` skill in
+`.claude/skills/` scaffolds it).
+"""
+
+from ledger.core.account import (
+    Account,
+    Closed,
+    Decision,
+    Open,
+    Status,
+    Unopened,
+    decide,
+    decide_status,
+    evolve,
+    evolve_status,
+    replay,
+)
+from ledger.core.command import (
+    CloseAccount,
+    Command,
+    CommandId,
+    CommandKind,
+    Deposit,
+    OpenAccount,
+    Withdraw,
+)
+from ledger.core.errors import (
+    AlreadyClosed,
+    AlreadyOpen,
+    BalanceOverflow,
+    DomainError,
+    InsufficientFunds,
+    NonZeroBalance,
+    NotOpen,
+    ReplayError,
+    UnexpectedEvent,
+    ZeroAmount,
+)
+from ledger.core.event import AccountClosed, AccountOpened, Deposited, Event, Withdrew
+from ledger.core.money import MAX_MINOR_UNITS, ZERO, Amount
+from ledger.core.outcome import describe
+
+__all__ = [
+    "MAX_MINOR_UNITS",
+    "ZERO",
+    "Account",
+    "AccountClosed",
+    "AccountOpened",
+    "AlreadyClosed",
+    "AlreadyOpen",
+    "Amount",
+    "BalanceOverflow",
+    "CloseAccount",
+    "Closed",
+    "Command",
+    "CommandId",
+    "CommandKind",
+    "Decision",
+    "Deposit",
+    "Deposited",
+    "DomainError",
+    "Event",
+    "InsufficientFunds",
+    "NonZeroBalance",
+    "NotOpen",
+    "Open",
+    "OpenAccount",
+    "ReplayError",
+    "Status",
+    "UnexpectedEvent",
+    "Unopened",
+    "Withdraw",
+    "Withdrew",
+    "ZeroAmount",
+    "decide",
+    "decide_status",
+    "describe",
+    "evolve",
+    "evolve_status",
+    "replay",
+]

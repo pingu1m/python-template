@@ -1,0 +1,16 @@
+// basedpyright, the blocking type checker. Human-owned (AGENTS.md no-go zones).
+// 'recommended' turns on every rule and fails on any diagnostic; reportAny and reportExplicitAny
+// ban Any. `tools/tidy.py` fails if those three lines go. Why: docs/code-quality.md.
+{
+  "include": ["src", "tests", "tools"],
+  "exclude": ["mutants", ".venv"],
+  "pythonVersion": "3.14",
+  "typeCheckingMode": "recommended",
+  "failOnWarnings": true,
+  "reportAny": "error",
+  "reportExplicitAny": "error",
+  "reportMatchNotExhaustive": "error",
+  "reportIgnoreCommentWithoutRule": "error",
+  "reportUnnecessaryTypeIgnoreComment": "error",
+  "enableTypeIgnoreComments": false
+}

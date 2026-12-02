@@ -1,0 +1,7 @@
+# Project names the spell checker would otherwise "correct".
+[default.extend-words]
+# VeruSAGE: a Verus proof benchmark; the checker splits it into "Veru".
+Veru = "Veru"
+
+[files]
+extend-exclude = ["uv.lock"]

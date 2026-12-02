@@ -1,0 +1,62 @@
+# Ruff: the formatter and the only linter. Human-owned (AGENTS.md no-go zones); the gate and the
+# hooks run it. Rule groups are listed explicitly with `select`, never `extend-select`, so the set
+# in force is the set you read here. Why each group is on: docs/code-quality.md.
+line-length = 100
+src = ["src", "tests", "tools"]
+extend-exclude = ["mutants"]
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes: unused names, undefined names
+    "B",        # bugbear: likely bugs
+    "N",        # PEP 8 naming
+    "D",        # docstrings (PEP 257, Google convention)
+    "C90",      # McCabe complexity
+    "PLR",      # pylint refactor: size limits, magic values
+    "PLE", "PLW",
+    "BLE",      # no blind `except Exception`
+    "S",        # bandit security checks
+    "UP",       # pyupgrade: current syntax for the pinned Python
+    "SIM",      # simplify
+    "RUF",      # Ruff's own, including RUF100 (unused noqa)
+    "I",        # import order
+    "T20",      # no print(): write to a stream you were given
+    "PGH",      # no blanket `noqa` or `type: ignore`
+    "PT",       # pytest style
+    "RET", "RSE", "TRY", "PIE", "PERF", "FBT", "A", "C4", "ISC", "PTH", "ARG", "TID", "SLF",
+]
+ignore = [
+    "D105",    # magic methods are documented by the protocol they implement
+    "D107",    # __init__ is documented on the class
+    "TRY003",  # short messages at the raise site are fine
+    "ISC001",  # conflicts with the formatter
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.per-file-ignores]
+# Tests: assert is the point, docstrings on every test would only repeat the name, and private
+# helpers of the code under test may be exercised directly.
+"tests/**" = ["S101", "D100", "D101", "D102", "D103", "D104", "PLR2004", "SLF001"]
+# The gate runs the project's own tools as subprocesses with fixed arguments.
+"tools/**" = ["S603", "S607"]
+
+[format]
+docstring-code-format = true
+
+[lint.isort]
+known-first-party = ["ledger", "tests"]

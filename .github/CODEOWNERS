@@ -1,0 +1,16 @@
+# Human-owned paths: any change here needs the owner's review, whoever (or whatever) wrote it.
+/contracts/            @pingu1m
+/specs/                @pingu1m
+/pyproject.toml        @pingu1m
+/uv.lock               @pingu1m
+/uv.toml               @pingu1m
+/.python-version       @pingu1m
+/.claude/              @pingu1m
+/.github/              @pingu1m
+/AGENTS.md             @pingu1m
+# The gates themselves: changing these could switch a guarantee off.
+/tools/                @pingu1m
+/ruff.toml             @pingu1m
+/pyrightconfig.json    @pingu1m
+/.importlinter         @pingu1m
+/tests/laws.py         @pingu1m

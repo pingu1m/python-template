@@ -1,0 +1,6 @@
+# Lockfile policy (human-owned). A release must be a week old before `uv lock` will pick it: most
+# malicious uploads are found and yanked within days.
+exclude-newer = "7 days"
+
+# The lockfile format follows uv's minor version; CI pins the same one (.github/workflows/ci.yml).
+required-version = ">=0.11.6,<0.12"

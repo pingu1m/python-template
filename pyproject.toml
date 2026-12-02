@@ -1,0 +1,48 @@
+[project]
+name = "ledger"
+version = "0.1.0"
+description = "An event-sourced example ledger: a pure decider core, a thin shell, machine-checked evidence."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14.4,<3",
+]
+
+[project.scripts]
+ledger = "ledger.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "basedpyright==1.40.2",
+    "hypothesis==6.170.17",
+    "import-linter==2.17",
+    "pip-audit==2.10.1",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "typos==1.52.2",
+]
+mutation = [
+    "mutmut==3.8.1",
+]
+symbolic = [
+    "crosshair-tool==0.0.114",
+]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-q"]
+testpaths = ["tests"]
+pythonpath = ["."]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.mutmut]
+# CI runs mutmut on the files a pull request changes (see .github/workflows/ci.yml).
+source_paths = ["src/ledger/"]
+# The tests of src/; tests/tools checks the repository layout, which mutmut's copy lacks.
+pytest_add_cli_args_test_selection = ["tests/core", "tests/shell", "tests/test_cli.py"]
+also_copy = ["contracts/"]

@@ -1,0 +1,80 @@
+# python-template
+
+A starting point for Python projects where most code is written by AI agents and most changes should
+merge on machine-checked evidence instead of a human reading the diff. It is the Python sibling of
+`pingu1m/rust-template`: same example domain, same spec, same contract scenarios, same evidence
+format.
+
+It is a small, working project (an event-sourced example ledger) that already has the whole setup:
+
+- **A pure functional core** (`src/ledger/core`): `decide`, `evolve` and `replay` over frozen
+  dataclasses and unions, no I/O, errors as values with stable codes, a checked `Amount` that
+  matches Rust's `u64`.
+- **A thin imperative shell** (`src/ledger/shell`): an event store behind a `Protocol` with
+  optimistic concurrency, and `handle`; plus a `ledger` CLI that parses JSON lines with Pydantic in
+  strict mode.
+- **Human-owned intent:** an approved spec package (`specs/ledger.md`) and executable acceptance
+  scenarios (`contracts/`) that agents read but don't change without the owner.
+- **Evidence at several strengths:** unit tests, Hypothesis properties, laws that Hypothesis samples
+  and CrossHair searches, the shared contract scenarios, a deterministic concurrency simulation
+  (with a test that it catches a broken store), and diff-scoped mutation testing.
+- **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
+  (`recommended`, no `Any`), pytest, Import Linter, typos, tidy, spec-evidence and pip-audit, in
+  about four seconds.
+- **An evidence file:** `uv run python -m tools.gate evidence` writes
+  `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
+  policy files; CI signs it with an artifact attestation on public repositories.
+- **Agent setup:** `AGENTS.md` (short index), `CLAUDE.md` (imports it), `.claude/settings.json`
+  (permissions plus hooks: lint after every edit, lint, types and tests before stopping; no edits
+  to the gate config) and a `decider-core` skill.
+- **Supply chain:** `uv.lock` with `--locked` everywhere, a 7-day release cooldown, every tool
+  pinned, pip-audit over the whole lock.
+
+## The engineering manual
+
+[`docs/README.md`](docs/README.md) is the single source of truth for the whole approach: the
+verification stack, the functional patterns, code quality, how most PRs merge on evidence (lanes,
+merge controller, audits, metrics), spec governance, the GitHub settings you must configure, the
+CI budget, Python's proof boundary, agent setup, and the research behind it.
+
+## Use it for a new project
+
+1. On GitHub, **Use this template → Create a new repository**, then clone it.
+2. Set `name` in `pyproject.toml` and the owner in `.github/CODEOWNERS` and `specs/`.
+3. Replace the ledger with your domain, keeping the shape: pure `decide`/`evolve` in `core`,
+   effects in `shell`, a spec in `specs/`, scenarios in `contracts/`, properties and laws for each
+   invariant. The `decider-core` skill walks through it.
+4. Rename the package if you like; [`docs/repository-setup.md`](docs/repository-setup.md) lists the
+   files that name it.
+5. Configure GitHub as described there: branch protection with the `gate` check, code-owner review,
+   the merge queue, and a separate identity for agents.
+
+## Commands
+
+```bash
+uv sync --locked                                   # Python 3.14 and every pinned tool
+uv run python -m tools.gate ci                     # every gate; stop at the first failure
+uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
+uv run python -m tools.gate tidy                   # file size, suppressions, comments, guard config
+uv run python -m tools.gate spec-evidence          # every invariant names evidence that exists
+uv run --group mutation python -m tools.gate mutants main          # mutation-test what changed
+uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py
+printf '{"id": 1, "command": "open"}\n{"id": 2, "command": "deposit", "amount": 100}\n' | uv run ledger
+```
+
+## Why it is built this way
+
+Agents can now produce far more changes than people can review. The answer is not more reviewers
+but changing what needs review: humans approve **meaning** (a small set of stable specs and
+contracts), and machines check **conformance** on every change (types, properties, contracts,
+symbolic search, mutation scores), with the result recorded as evidence. A change that keeps the
+approved contracts can merge on that evidence; a change to the contracts goes to a human.
+
+Python can't prove much on its own, so this template gives a strongly checked core inside a tested
+shell and says so; [`docs/deeper-verification.md`](docs/deeper-verification.md) explains where
+proofs come from when you need them (a Rust core via PyO3, or a Lean oracle).
+
+## Not included yet
+
+See the status notes in [`docs/`](docs/README.md): each page says what is in the template and what
+you build or configure.

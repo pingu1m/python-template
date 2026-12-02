@@ -1,0 +1,160 @@
+"""The project's one gate command. Standard library only, like the Rust template's `xtask`.
+
+    uv run python -m tools.gate ci             every gate, stop at the first failure
+    uv run python -m tools.gate evidence       every gate, write target/evidence/evidence.json
+    uv run python -m tools.gate tidy           file size, suppressions, comments, guard config
+    uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
+    uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE
+
+Local runs and CI share the one list in `GATES`, so they can't drift apart.
+"""
+
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from tools import evidence, spec_evidence, tidy
+
+ROOT = Path(__file__).resolve().parent.parent
+"""The repository root."""
+
+BIN = Path(sys.executable).parent
+"""The virtual environment's scripts: the gate runs the locked tool versions, not PATH's."""
+
+
+def run_program(command: list[str], root: Path = ROOT) -> list[str]:
+    """Run one tool from the environment; return a problem line if it failed."""
+    program = BIN / command[0]
+    if not program.exists():
+        return [f"{command[0]} is not installed; run `uv sync --locked`"]
+    status = subprocess.run([str(program), *command[1:]], cwd=root, check=False).returncode
+    return [] if status == 0 else [f"`{' '.join(command)}` exited with {status}"]
+
+
+def audit(root: Path) -> list[str]:
+    """Check every locked dependency, in every group, against the advisory databases."""
+    uv = shutil.which("uv")
+    if uv is None:
+        return ["uv is not on PATH"]
+    requirements = root / "target" / "requirements-audit.txt"
+    requirements.parent.mkdir(parents=True, exist_ok=True)
+    export = [uv, "export", "--frozen", "--all-groups", "--no-emit-project", "--quiet"]
+    _ = subprocess.run([*export, "--output-file", str(requirements)], cwd=root, check=True)
+    flags = ["--strict", "--disable-pip", "--require-hashes", "--progress-spinner", "off"]
+    return run_program(["pip-audit", *flags, "--requirement", str(requirements)], root)
+
+
+GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
+    ("format", ["ruff", "format", "--check", "."]),
+    ("lint", ["ruff", "check", "."]),
+    ("types", ["basedpyright"]),
+    ("test", ["pytest"]),
+    ("imports", ["lint-imports", "--no-logo"]),
+    ("typos", ["typos"]),
+    ("tidy", tidy.check),
+    ("spec-evidence", spec_evidence.check),
+    ("audit", audit),
+]
+"""Every gate, in the order CI runs them: cheap and local first, the network-bound audit last."""
+
+USAGE = (__doc__ or "").split("\n\n")[1]
+"""The command list from this module's docstring."""
+
+
+@dataclass(frozen=True, slots=True)
+class GateResult:
+    """The outcome of one gate."""
+
+    name: str
+    passed: bool
+    seconds: float
+
+
+def run_all(*, stop_at_first_failure: bool) -> list[GateResult]:
+    """Run the gates in order and return the result of every gate that ran."""
+    results: list[GateResult] = []
+    for name, check in GATES:
+        say(f"== {name}")
+        started = time.monotonic()
+        problems = check(ROOT) if callable(check) else run_program(check)
+        for problem in problems:
+            say(f"!! {problem}")
+        results.append(GateResult(name, not problems, time.monotonic() - started))
+        if problems and stop_at_first_failure:
+            break
+    return results
+
+
+def mutants(base: str) -> list[str]:
+    """Mutation-test the modules under src/ that changed since `base`; report survivors."""
+    diff = subprocess.run(
+        ["git", "diff", "--name-only", f"{base}...HEAD", "--", "src/"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    changed = [Path(line) for line in diff.stdout.splitlines() if line.endswith(".py")]
+    patterns = [module_pattern(path) for path in changed if (ROOT / path).exists()]
+    if not patterns:
+        say("mutants: no source file changed")
+        return []
+    say(f"mutants: {' '.join(patterns)}")
+    mutmut = str(BIN / "mutmut")
+    _ = subprocess.run([mutmut, "run", *patterns], cwd=ROOT, check=True)
+    results = subprocess.run(
+        [mutmut, "results"], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    bad = [line.strip() for line in results.stdout.splitlines() if is_unkilled(line, patterns)]
+    return [f"{line}  (inspect with `mutmut show <name>`)" for line in bad]
+
+
+def module_pattern(path: Path) -> str:
+    """Map `src/ledger/core/money.py` to the mutant-name glob `ledger.core.money.*`."""
+    parts = path.with_suffix("").parts[1:]
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts) + ".*"
+
+
+def is_unkilled(line: str, patterns: list[str]) -> bool:
+    """Whether a `mutmut results` line is a mutant of a changed module that the tests missed."""
+    name, _, status = line.strip().partition(": ")
+    in_scope = any(name.startswith(pattern.removesuffix("*")) for pattern in patterns)
+    return in_scope and status in {"survived", "no tests", "timeout", "suspicious"}
+
+
+def say(line: str) -> None:
+    """Print one progress line."""
+    _ = sys.stdout.write(line + "\n")
+    _ = sys.stdout.flush()
+
+
+def main(argv: list[str]) -> int:
+    """Run the command named in `argv` and return the process exit code."""
+    command = argv[0] if argv else ""
+    if command in {"ci", "evidence"}:
+        results = run_all(stop_at_first_failure=command == "ci")
+        if command == "evidence":
+            path = evidence.write(ROOT, [(r.name, r.passed, r.seconds) for r in results])
+            say(f"evidence: wrote {path.relative_to(ROOT)}")
+        failed = [result.name for result in results if not result.passed]
+        problems = [f"failed gates: {', '.join(failed)}"] if failed else []
+    elif command in {"tidy", "spec-evidence"}:
+        problems = tidy.check(ROOT) if command == "tidy" else spec_evidence.check(ROOT)
+    elif command == "mutants" and argv[1:]:
+        problems = mutants(argv[1])
+    else:
+        say(USAGE)
+        return 0 if command in {"", "--help", "-h"} else 2
+    for problem in problems:
+        _ = sys.stderr.write(f"gate {command}: {problem}\n")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
