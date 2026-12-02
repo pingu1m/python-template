@@ -42,8 +42,10 @@ def audit(root: Path) -> list[str]:
         return ["uv is not on PATH"]
     requirements = root / "target" / "requirements-audit.txt"
     requirements.parent.mkdir(parents=True, exist_ok=True)
-    export = [uv, "export", "--frozen", "--all-groups", "--no-emit-project", "--quiet"]
-    _ = subprocess.run([*export, "--output-file", str(requirements)], cwd=root, check=True)
+    export = [uv, "export", "--locked", "--all-groups", "--no-emit-project", "--quiet"]
+    exported = subprocess.run([*export, "--output-file", str(requirements)], cwd=root, check=False)
+    if exported.returncode != 0:
+        return [f"`uv export` exited with {exported.returncode}"]
     flags = ["--strict", "--disable-pip", "--require-hashes", "--progress-spinner", "off"]
     return run_program(["pip-audit", *flags, "--requirement", str(requirements)], root)
 

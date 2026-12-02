@@ -28,7 +28,8 @@ advisory.
    plans; on a private personal repository the CI step skips and the evidence file is uploaded
    unsigned.
 8. **Pin actions to commit SHAs** before relying on CI for anything sensitive; the template pins
-   major version tags.
+   major version tags, and an exact tag for `astral-sh/setup-uv`, which stopped publishing major
+   tags at v10.
 9. **Secrets:** agents run without production credentials, with short-lived scoped tokens and
    egress limited to PyPI and GitHub. Never put secrets in the repository.
 
