@@ -77,13 +77,47 @@ value = compute()  # noqa: PLR2004 -- the protocol fixes this port
   config, "strict" means one thing here (the word means different things in mypy, Pyright and
   Pyrefly).
 - Strict everywhere, tests and tools included. A legacy codebase would ratchet towards this
-  (Dify's real numbers were 46% coverage); a template starts at 100%.
+  (Dify's real numbers were 46% coverage; see the ratchet below); a template starts at 100%.
 - Model data with frozen dataclasses and unions; `NewType` for ids; `ClassVar` for per-class
   constants; `Final` for module constants. Use `match` with one `case` per variant; the checker
   fails a missing one.
 - At the edge, parse into these types (Pydantic, strict mode, `extra="forbid"`) instead of passing
   dicts inward: parse, don't validate.
-- ty (Astral) and Pyrefly are worth shadow-running before switching; speed is not defect-catching.
+
+### Why basedpyright, and not another checker
+
+Checked in December 2026; the evidence on bug-finding is thin, so the choice rests on what each
+checker can be configured to fail.
+
+| Checker | Bans written `Any` | Bans inferred `Any` | Match exhaustiveness | Why not the gate |
+|---|---|---|---|---|
+| basedpyright `recommended` | `reportExplicitAny` | `reportAny` + `reportUnknown*` | `reportMatchNotExhaustive` | (the gate) |
+| Pyright strict | No | `reportUnknown*` only | Yes, in strict | No `Any` ban |
+| mypy `--strict` | Extra flag (`disallow_any_explicit`) | Extra flag (`disallow_any_expr`) | Extra code (`exhaustive-match`) | Every strict part is an opt-in outside `--strict` |
+| Pyrefly strict | Extra code (`explicit-any`, off by default) | `implicit-any` | Not checked; `assert_never` works | Closest alternative; no independent evidence it finds more |
+| ty 1.0 | No | No general rule | Not checked; `assert_never` works | Never reports missing annotations; types them as `Unknown` |
+
+- `all` instead of `recommended` would add one rule, `reportIncompatibleUnannotatedOverride`, which
+  can't fire when everything is annotated.
+- Pyright, which basedpyright forks, led the typing-spec conformance suite in the latest checked
+  run (136 of 139, March 2026). No current run covers ty 1.0 or basedpyright itself.
+- ty and Pyrefly answer editor requests about 10 to 20 times faster than Pyright (Microsoft's
+  python-lsp-compare, December 2026). That is editor latency, not gate time or bug-finding.
+- ty now models Pydantic v2 `strict`, `frozen` and `extra="forbid"`; aliases, `model_validate` and
+  validator input types are still incomplete.
+- No shadow checker. Both claims that running a second checker pays off were refuted on checking,
+  and nobody has measured what one adds on top of basedpyright. Revisit when someone does.
+
+### Ratcheting a legacy codebase
+
+The template starts at zero diagnostics and needs no ratchet. To adopt the config on legacy code:
+
+1. Make the checker pass on a bounded subset first (mypy's docs say 5,000 to 50,000 lines).
+2. Turn strictness on per module as modules are finished: Pyright's `strict` path list or
+   `executionEnvironments`, mypy's per-module overrides; or start strict and subtract rules.
+3. Freeze the rest with `basedpyright --writebaseline`, which records today's errors so only new
+   ones fail. (The flag exists in the pinned 1.40.2; no study has shown how well baselines hold
+   up across upgrades.)
 
 ## Errors
 
