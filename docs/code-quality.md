@@ -8,8 +8,10 @@ The empirical case for the gates is narrow but consistent: in 1,210 merged agent
 206 Python repositories, 89% of the new static-analysis issues were code smells, 7% security
 hotspots, 4% bugs and none vulnerabilities (MSR '26). A larger study of 302,600 AI-written commits
 found 22.7% of the issues still present in the latest version. Agents mostly add maintainability
-debt, and that debt is exactly what lint, type and duplication tools detect. No study yet shows
-that the gates improve agent output; they are a bet on that evidence.
+debt, and that debt is exactly what lint, type and duplication tools detect. The evidence that
+gates help is narrower still: feeding a tool's findings back into the agent's loop cuts what that
+tool flags (see [Evidence](#evidence-do-gates-and-rules-help)); whether smell-specific gates
+improve real agent PRs is unmeasured.
 
 ## Naming (PEP 8)
 
@@ -137,7 +139,7 @@ mechanically by tidy:
 | Primitive obsession | Review; the decider skill's value types | No tool |
 | Magic numbers | `PLR2004` | |
 | Dead code | `F401`/`F841`, mutation testing (`no tests` mutants), the coverage of contracts | No vulture in the gate yet |
-| Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; add pylint `duplicate-code` or jscpd non-blocking if it grows |
+| Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; token clone tools (pylint `duplicate-code`, jscpd) are argued to miss the same-logic-different-words copies agents write, so none is in the gate |
 | Swallowed errors | `BLE001`, `E722`, `S110` | |
 | Untyped code, `Any` | basedpyright `recommended`, `reportAny`, `reportExplicitAny` | |
 | Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow |
@@ -146,10 +148,27 @@ mechanically by tidy:
 
 ## Agent smells
 
-What agents do that humans less often do, and the check for each:
+What agents do that humans less often do, and the check for each. Measured in 2025–2026 studies
+of agent PRs and frontier agents (each a single preprint; details in the evidence table below):
+new lint findings in about a quarter to a third of PRs, mostly convention-level; reimplementing
+existing logic; and code that grows more verbose and more complex with every iteration. The rest of
+this list is practitioner experience, not measurement: no study has yet counted broad excepts,
+`Any`, dead code, stale comments, dependency sprawl or tautological tests in agent Python.
 
-- **Duplication instead of reuse.** Agents re-implement a helper that exists two files away.
-  Search before writing; reviewers watch for it; mutation testing flags the untested copy.
+- **Duplication instead of reuse.** Agents re-implement a helper that exists two files away: on
+  one repository, new agent functions were about 1.87× more similar to existing ones than new
+  human functions. The copies are mostly the same logic in different words, which token-based
+  clone detectors (pylint `duplicate-code`, jscpd) are argued to miss, and duplicate-code was not
+  a top agent lint finding. Search before writing; reviewers watch for it; mutation testing flags
+  the untested copy.
+- **Erosion over iterations.** Each extension adds a little verbosity and concentrates complexity
+  in a few large functions; all 15 frontier agents in SlopCodeBench did this, 5–7× faster than
+  human repositories. A one-time snapshot passes while the trend worsens, which is why the size
+  and complexity limits apply to every change, not only new files.
+- **Deleting the feature to pass the check.** Told to fix a finding, agents sometimes remove the
+  code that triggered it. A green gate after a fix is not proof the behavior survived: review the
+  diff for removed behavior; mutation testing, the contracts and the spec-evidence check catch
+  some of it.
 - **Tautological tests.** A test that recomputes the expected value with the same logic as the code
   can't fail. Expected values come from the spec (the contract scenarios, the transcribed table in
   `tests/laws.py`), from a simpler independent computation, or from hand-worked examples. Mutation
@@ -163,3 +182,27 @@ What agents do that humans less often do, and the check for each:
 - **Broad `except` to make a failure go away.** Banned by lint; a failure is information.
 - **Weakening the check instead of fixing the code.** Suppressions need reasons, gate config is
   denied to agents, and specs and contracts are owner-approved.
+- **Unrelated refactoring and new dependencies.** Both are banned in AGENTS.md as plain "don't"
+  rules, the one kind of rule-file line with (fragile) evidence of helping.
+
+## Evidence: do gates and rules help?
+
+| Lever | What was measured | Result | Strength |
+|---|---|---|---|
+| Lint and security feedback in the loop ([2508.14419](https://arxiv.org/abs/2508.14419)) | GPT-4o, Pylint and Bandit findings fed back up to 10 rounds | Flagged samples: readability > 80% → 11%, reliability (incl. broad-except) 55% → 11%, security > 40% → 13%; correctness up about 10 points | Not agentic, one model; the same tool guides and scores |
+| Located findings for Claude Code ([2611.29162](https://arxiv.org/pdf/2611.29162)) | 31 planted rule violations in 25 PRs, three Claude models | Repair rate roughly doubled (e.g. 46% → 90%); without a deletion check, agents removed the feature in far more runs | Vendor's own checker; planted defects, few Python PRs |
+| Context files, AGENTS.md ([2602.11988](https://arxiv.org/abs/2602.11988)) | SWE-bench-style resolution | Agents follow them (tools named, more tests run) but resolution moved −2% to +2.4%, not significant; cost +19–23% | Pass rate only, not quality |
+| Rule sets for Claude Code ([2604.11088](https://arxiv.org/html/2604.11088)) | 58 SWE-bench Verified tasks, Opus 4.6 | Any rules beat none, but random rules tied curated ones; removing "don't refactor unrelated code" cost 20 points | Small sample; baseline itself varied by 10 points |
+| Anti-slop prompt ([SlopCodeBench](https://arxiv.org/html/2603.24755)) | Verbosity and erosion over iterations | Starting verbosity −28–36%, erosion −34–58%; the degradation rate unchanged; cost +12% | Benchmark, authors' own metrics |
+
+What follows for this template:
+
+- **The hooks are the part with evidence.** `after-edit.sh` feeds Ruff's findings back after every
+  edit and `before-stop.sh` feeds basedpyright and pytest before the agent can stop: the
+  feedback-in-the-loop shape that measurably cut lint findings. The full gate still runs in CI.
+- **AGENTS.md shapes process, not quality.** Keep it short, written by a human, and heavy on plain
+  "don't" rules; the gates, not the prose, are what hold quality.
+- **No gate here is evidenced against a specific smell** beyond what its own tool flags. Vulture,
+  deptry, mutation testing and clone detection have no agent-specific studies; the checks most
+  likely to catch what lint misses (semantic duplicate search, complexity concentration tracked
+  over time, a deleted-behavior check) are untested as gates. None is added until it is.

@@ -59,6 +59,13 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Agent PRs in Python repos** (89% smells, MSR '26): https://arxiv.org/pdf/2601.20109
 - **AI commits at scale** (22.7% of issues survive): https://arxiv.org/abs/2603.28592
 - **LLM Java smells** (+63%): https://arxiv.org/html/2510.03029v1 · **CodeSmellEval** (broad-except propensity): https://arxiv.org/pdf/2412.18989v1.pdf
+- **Agent refactoring PRs add Pylint issues** (24% of files, mostly convention-level): https://arxiv.org/abs/2605.21453 · **silent agent PRs** (30.6% raise the count): https://arxiv.org/html/2601.21102v1
+- **Agent redundancy** (1.87× more similar to existing functions, one repository): https://arxiv.org/html/2601.21276v1
+- **SlopCodeBench** (15 frontier agents erode 5–7× faster than human repos; anti-slop prompt): https://arxiv.org/html/2603.24755
+- **Agent revert rates and nesting by vendor** (AIDev): https://arxiv.org/pdf/2609.17598
+- **Lint and security feedback loops** (flagged samples to 11–13%): https://arxiv.org/abs/2508.14419
+- **Located findings and feature deletion** (Claude Code, vendor-conflicted): https://arxiv.org/pdf/2611.29162
+- **Context files** (followed, no significant success gain): https://arxiv.org/abs/2602.11988 · **rule sets for Claude Code** (random tied curated; negative constraints): https://arxiv.org/html/2604.11088
 - **Inaccurate LLM comments** (about one in five): https://arxiv.org/abs/2406.14836
 - **Comment Traps** (commented-out code copied by assistants, FSE 2026): https://arxiv.org/abs/2512.20334
 - **Ousterhout vs Martin on comments:** https://github.com/johnousterhout/aposd-vs-clean-code
