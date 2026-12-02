@@ -1,9 +1,10 @@
 # Deeper verification
 
 **Status:** the template ships **running, CI-checked examples** of the techniques Python supports
-well: a deterministic concurrency simulation, laws searched symbolically by CrossHair, and
-diff-scoped mutation testing (see [Running examples](#running-examples)). Proofs are **not wired**:
-in Python they come from a Rust core or a Lean model, described below.
+well: a deterministic concurrency simulation, laws searched symbolically by CrossHair,
+diff-scoped mutation testing, and a **differential test against a proved Lean model** (see
+[Running examples](#running-examples)). The Lean model's laws are proved; the Python core is tied to
+them by testing, not proof. A verified Rust core via PyO3 is described below but not wired.
 
 ## The Python proof boundary
 
@@ -13,7 +14,8 @@ No tool proves arbitrary Python:
   reflection or dynamic code). It supports Python 3.12–3.14, and float support is weak, so it suits
   small discrete kernels. Worth a pilot; not wired here.
 - **CrossHair** searches for counterexamples symbolically. Its documentation says plainly that a
-  clean run is not a proof. That is why this template treats it as bug-finding and never blocks a
+  clean run is not a proof ("the absence of a counterexample does not guarantee that the property
+  holds"). That is why this template treats it as bug-finding and never blocks a
   merge on it.
 - **deal**'s verifier describes itself as permanently experimental and working on about 1% of code.
 
@@ -29,11 +31,37 @@ So Python's proof story is architectural. When a rule needs a proof, choose one 
 2. **A Lean model as an oracle (the Cedar pattern).** Keep a small Lean model of the rules with
    kernel-checked theorems, compile it to an executable, and run it against the Python core on
    generated inputs, keeping every disagreement as a regression case. The Rust template does this
-   (`verification/lean-model/`); the same model and oracle can drive a Python differential test.
+   (`verification/lean-model/`). **This template wires this route**: the same model, copied into
+   `verification/lean-model/`, drives `tests/core/test_lean_oracle.py`.
 
 Either way, claim "a verified core inside a tested service", never "a verified Python service".
-Neither route is wired into this template yet: both add a second toolchain to CI, which this
-template only takes on when a project's risk justifies it.
+
+### What the Lean route claims, exactly
+
+- **Proved** (by Lean's kernel, only standard axioms): six laws about the *model*:
+  `withdraw_conserves`, `deposit_conserves`, `accepted_events_apply`, `balance_stays_in_range`,
+  `closed_is_final`, `applied_command_is_no_op`.
+- **Tested, not proved**: the Python core gives the model's outcome on 60,000 generated commands
+  (2,000 fresh accounts × 30), the same inputs and seed the Rust template uses, and the model passes
+  every `contracts/ledger/*.scenario` line.
+- **Not covered**: inputs the generator never produces (amounts above `MAX_MINOR_UNITS` and
+  malformed input never reach the oracle; `tests/test_cli.py` covers that boundary), the shell, the
+  store and concurrency (the simulation covers those).
+
+This is how AWS's Cedar works: its proofs are about the Lean model, and the production code is tied
+to it by differential random testing. Cedar reports about 3 minutes to check all proofs and build
+the models per change, and runs its large differential campaigns daily, outside per-PR CI. This
+template's model is tiny, so the whole job fits in the per-PR budget.
+
+### Why this route and not a Rust core
+
+The Lean route adds one toolchain (elan, with no Mathlib) and no packaging. A Rust core via PyO3
+adds Rust, maturin and a wheel matrix (abi3, plus free-threaded builds), and its proofs stop at the
+binding: the boundary still needs its own tests. PyO3 makes that boundary well defined (an int out
+of range raises `OverflowError`, never wraps; a panic becomes `PanicException`, a `BaseException`
+that `except Exception` won't catch), so a Rust core is the next step when a rule needs a proof
+about the shipped code itself, not just about a model. Sources are under "Python verification" in
+[sources](sources.md).
 
 ## Choose by risk
 
@@ -55,12 +83,17 @@ Each of these runs in CI on the example ledger. Copy the pattern for your own do
 | Deterministic simulation | `tests/shell/test_simulation.py`: a Hypothesis state machine where two clients race on one store | `gate` | Under the interleavings tried: the history replays, no reported command is lost or stored twice, and every append extends the history it was decided on |
 | The simulation's own check | `test_the_simulation_catches_a_store_without_the_length_check` | `gate` | The simulation fails against a store without optimistic concurrency, so a green run means something |
 | Mutation testing | `uv run --group mutation python -m tools.gate mutants <base>` (mutmut on changed modules) | `mutants` (PRs) | The tests notice deliberate breakage in the changed files |
+| Lean reference model | `verification/lean-model/` (model, 6 theorems, compiled oracle; copied from the Rust template) | `lean` | The spec's laws, kernel-checked, with only standard axioms (`check-axioms.sh`) |
+| Differential test against Lean | `tests/core/test_lean_oracle.py`: `test_python_core_agrees_with_the_lean_model` (60,000 commands) and `test_the_lean_model_passes_every_ledger_scenario` | `lean` | The Python core agrees with the proved model on every sample (Cedar pattern; evidence, not proof) |
+| The differential test's own check | `test_the_differential_test_catches_a_core_that_refuses_a_full_withdrawal` | `lean` | A core with the edge-value bug the history properties miss disagrees with the model |
 | Strict boundary | `tests/test_cli.py`: 15 rejection cases (coerced strings, floats, bools, null, NaN, Infinity, negatives, `2^64`, unknown fields and commands) | `gate` | Untrusted input that Pydantic's default mode would coerce never reaches the core |
 
 Local commands:
 
 ```bash
 uv run pytest tests/shell/test_simulation.py
+cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean && cd ../..
+uv run pytest tests/core/test_lean_oracle.py -v   # skips when the oracle is not built
 uv run --group symbolic crosshair check --analysis_kind=asserts --report_all tests/laws.py
 uv run --group mutation python -m tools.gate mutants main     # changed since main
 uv run --group mutation mutmut run && uv run --group mutation mutmut results   # everything
@@ -107,10 +140,34 @@ Setting the examples up for real surfaced problems that documentation alone woul
    rejects `"5"`, `5.0`, `true`, `null`, `NaN`, `Infinity` and unknown fields. The Rust template's
    text parser accepts `1 open 5` and ignores the extra word; this boundary rejects the equivalent
    JSON. Whether that is allowed is a spec question, now answered differently by the two parsers.
+9. **The Lean oracle cost almost nothing to reuse.** The model needed no change beyond comments:
+   Python's `Amount` is bounded at `2^64 - 1` like the model's `maxAmount`, and both spell outcomes
+   the way the scenario files do, so Lean's `Nat` and Python's `int` never disagree spuriously. A
+   cold `lake build` takes about 17 s after the toolchain download; the three tests take about
+   1.5 s.
+10. **The differential test catches the edge bug the properties miss.** The deliberately broken
+    core (refuse a withdrawal of exactly the balance) disagrees with the model on the generated
+    inputs, which draw small amounts, so balances often equal the amount. The test checks that it
+    does, so a green run means something.
+11. **Python's pipe handling avoids the Rust harness's deadlock.** The first Rust differential test
+    deadlocked writing all input before reading output. `subprocess.run(input=...)` reads and
+    writes together, so the Python test sends all 60,000 lines in one call.
+12. **A skipped test is not a passing one.** Locally the oracle tests skip when the model is not
+    built, so the gate stays fast and needs no Lean. CI's `lean` job sets `LEDGER_LEAN_ORACLE`,
+    which turns a missing oracle into a failure rather than a silent skip.
+13. **The toolchain download can fail where CI doesn't.** `releases.lean-lang.org` timed out from
+    one development machine; the same release from GitHub (`leanprover/lean4` releases, about
+    640 MB) worked, linked with `elan toolchain link`. Another `lean` command earlier on `PATH`
+    (an unrelated tool) is harmless because `check-axioms.sh` calls `lake env lean`.
 
 ## Other checks worth adding when they apply
 
-- **Nagini** on one small discrete kernel, with an explicit trust statement.
+- **Nagini** on one small discrete kernel, with an explicit trust statement. It needs Java 11+
+  and Python 3.12–3.14, and under its default float encoding almost nothing about floats can be
+  proved.
+- **A verified Rust core via PyO3/maturin** when a rule needs a proof about shipped code: test
+  `OverflowError` at `2^64`, `-1` and the `i64` limits, prove panic-freedom (a panic surfaces as a
+  `BaseException`), and budget for the wheel matrix.
 - **Typeguard** with `ALL_ITEMS` in tests at a boundary you don't control; beartype only as cheap
   diagnostics (it samples one item per container level).
 - **An injected clock and deterministic fakes** for async code; test duplicate delivery,
