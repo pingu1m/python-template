@@ -56,7 +56,8 @@ Every PR says which one it is (the PR template asks):
   every spec has `replay-matches`.
 - Tidy (`tools/tidy.py`): files ≤ 800 lines; suppressions give a reason; to-dos name an issue; no
   commented-out code; no change-history comments; module constants have a docstring; the guard
-  config stays; `tools/` uses the standard library only.
+  config stays; `tools/` uses the standard library only; no assertion that is always true; no
+  mocks in `tests/core` (the core is pure: call it). Why: [docs/test-quality.md](docs/test-quality.md).
 - Supply chain: `uv.lock` is used with `--locked` everywhere; `uv.toml` refuses releases younger
   than 7 days; pip-audit checks every locked package.
 

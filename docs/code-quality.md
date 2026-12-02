@@ -153,7 +153,10 @@ What agents do that humans less often do, and the check for each:
 - **Tautological tests.** A test that recomputes the expected value with the same logic as the code
   can't fail. Expected values come from the spec (the contract scenarios, the transcribed table in
   `tests/laws.py`), from a simpler independent computation, or from hand-worked examples. Mutation
-  testing finds tests that can't fail.
+  testing finds tests that can't fail; `tidy` rejects assertions that are always true. See
+  [test-quality.md](test-quality.md).
+- **Over-mocking.** Agents add mocks more often than people, and their mocks run without being
+  faithful. Core tests may not mock (`tidy`); the shell uses real fakes such as the in-memory store.
 - **Over-abstraction.** Interfaces with one implementation, factories for one product, layers that
   forward calls. Add a `Protocol` when a second implementation exists or a test needs one (the
   store has both).
