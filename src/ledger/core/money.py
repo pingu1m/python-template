@@ -1,12 +1,13 @@
 """Money in minor units, with checked arithmetic only."""
 
 from dataclasses import dataclass
-from typing import Final, Self, override
+from typing import Final, Self, final, override
 
 MAX_MINOR_UNITS: Final = 2**64 - 1
 """The largest amount: Rust's `u64::MAX`, so this core and the Rust one agree on every contract."""
 
 
+@final
 @dataclass(frozen=True, slots=True, order=True)
 class Amount:
     """An amount of money in minor units, for example cents.
@@ -16,12 +17,16 @@ class Amount:
     programming error.
 
     Raises:
+        TypeError: when `minor_units` is not exactly an `int` (a `bool` is an `int` subclass).
         ValueError: when `minor_units` is outside `0..=MAX_MINOR_UNITS`.
     """
 
     minor_units: int
 
     def __post_init__(self) -> None:
+        if type(self.minor_units) is not int:
+            msg = f"amount must be an int, not {type(self.minor_units).__name__}"
+            raise TypeError(msg)
         if not 0 <= self.minor_units <= MAX_MINOR_UNITS:
             msg = f"amount out of range: {self.minor_units}"
             raise ValueError(msg)
