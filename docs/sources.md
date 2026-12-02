@@ -65,6 +65,17 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Microsoft Pragmatic Rust Guidelines** (agent chapter: weasel words, tautological tests, end-state docs): https://microsoft.github.io/rust-guidelines/
 - **Scott Wlaschin, Domain Modeling Made Functional;** Alexis King, "Parse, don't validate"; the decider pattern (Jérémie Chassaing).
 
+## Smells, detectors and thresholds
+
+- **Ruff rule status** (stable vs preview, `PLR0917`, `ERA001` false positives): https://docs.astral.sh/ruff/rules/ · https://docs.astral.sh/ruff/rules/too-many-positional-arguments · https://docs.astral.sh/ruff/rules/commented-out-code/
+- **Pylint `duplicate-code`** (pairs of different files only): https://pylint.readthedocs.io/en/latest/messages/refactor/duplicate-code.html · https://github.com/pylint-dev/pylint/blob/main/pylint/checkers/symilar.py
+- **vulture** (confidence by kind, not measured precision): https://github.com/jendrikseipp/vulture · **jscpd:** https://github.com/kucherenko/jscpd
+- **PyExamine** (MSR 2025; recall only, 94 snippets): https://arxiv.org/abs/2501.18327
+- **Long Method on Python fragments** (≥ 67 lines: precision 1.00, recall 0.05; SBES 2026 preprint): https://homepages.dcc.ufmg.br/~figueiredo/publications/sbes2026preprint.pdf
+- **Benchmark-derived thresholds** (Alves, Ypma, Visser, ICSM 2010; Java and C#, no defect data): https://doi.org/10.1109/ICSM.2010.5609747
+- **Complexity vs size** (R² 0.40-0.44 over 24M methods and functions; Landman et al., JSEP 2015): https://homepages.cwi.nl/~jurgenv/papers/JSEP-2015.pdf
+- **Size effects differ per project** (23 Java systems; Tahir et al., EMSE 2021): https://arxiv.org/abs/2106.04687
+
 ## CI and supply chain
 
 - **uv** (locking, `exclude-newer`): https://docs.astral.sh/uv/ · **pip-audit:** https://github.com/pypa/pip-audit
