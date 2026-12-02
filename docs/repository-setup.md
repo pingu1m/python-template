@@ -44,6 +44,10 @@ Every tool (Ruff, basedpyright, pytest, Hypothesis, Import Linter, pip-audit, ty
 CrossHair) is pinned to an exact version in `pyproject.toml`'s dependency groups and installed from
 the lockfile, so local runs and CI use the same versions.
 
+`uv run` syncs the environment exactly, so a plain `uv run` removes the `mutation` and `symbolic`
+groups again and the next `uv run --group mutation` reinstalls them (a second or so). Always name
+the group on the command that needs it, as the commands in this repository do.
+
 ## Python version and supply chain
 
 - Bump `.python-version`, `requires-python` and `pythonVersion` in `pyrightconfig.json` on purpose,
