@@ -78,6 +78,11 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
   only sees valid values.
 - Every invariant in `specs/` has a property or law.
 - Names follow PEP 8 and say what a thing is; no `Manager`, `Service`, `Helper`, `Util`.
+- Before writing a function, search for one that already does it and reuse it; agents measurably
+  re-implement existing logic.
+- Don't refactor code the task doesn't need; keep the diff to the change you were asked for.
+- When a check fails, fix the code, never delete the behavior that triggered it. After a fix turns
+  the gate green, reread the diff for removed behavior.
 
 ## Comments
 
