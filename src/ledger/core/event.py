@@ -5,11 +5,13 @@ which commands were already processed.
 """
 
 from dataclasses import dataclass
+from typing import final
 
 from ledger.core.command import CommandId
 from ledger.core.money import Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class AccountOpened:
     """The account was opened with a zero balance."""
@@ -17,6 +19,7 @@ class AccountOpened:
     at: CommandId
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Deposited:
     """Money was added."""
@@ -25,6 +28,7 @@ class Deposited:
     amount: Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Withdrew:
     """Money was taken out."""
@@ -33,6 +37,7 @@ class Withdrew:
     amount: Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class AccountClosed:
     """The account was closed; it accepts no further changes."""

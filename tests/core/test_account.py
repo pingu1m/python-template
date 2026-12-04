@@ -57,6 +57,11 @@ def test_amounts_outside_the_range_cannot_be_built() -> None:
         _ = Amount(MAX_MINOR_UNITS + 1)
 
 
+def test_a_bool_is_not_an_amount() -> None:
+    with pytest.raises(TypeError, match="must be an int, not bool"):
+        _ = Amount(minor_units=True)
+
+
 def test_amount_arithmetic_is_checked() -> None:
     assert Amount(5).checked_sub(Amount(6)) is None
     assert Amount(7).checked_sub(Amount(7)) == Amount(0)
