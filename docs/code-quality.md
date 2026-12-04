@@ -38,7 +38,7 @@ you read (Ruff's own advice). Add a group deliberately, one at a time.
 | `C90` | McCabe complexity ≤ 10 |
 | `PLR`, `PLE`, `PLW` | Pylint's refactor, error and warning rules: ≤ 5 arguments, ≤ 5 positional (`PLR0917`), ≤ 12 branches, ≤ 6 returns, ≤ 50 statements, magic values. Only stable rules: the preview ones (`PLR0904` public methods, `PLR0914` locals, `PLR1702` nesting, `PLR6301` no-self-use) stay off until Ruff stabilizes them |
 | `BLE` + `E722` | No blind `except Exception` and no bare `except:` (PEP 8, Google; small models are measurably prone to it) |
-| `S` | Bandit's security checks (`subprocess` with untrusted input, `assert` for validation, weak hashes) |
+| `S` | Bandit's security checks (`subprocess` with untrusted input, `assert` for validation, weak hashes). `check-typed-exception` is on, so `S110`/`S112` also fail `except ValueError: pass` / `continue` and `except* ...: pass`, not only broad handlers |
 | `UP` | Current syntax for the pinned Python (3.14) |
 | `SIM`, `RET`, `C4`, `PIE`, `PERF` | Simpler equivalent forms; agents write the long way round |
 | `RUF` | Ruff's own, including `RUF100`: an unused `noqa` fails, so suppressions can't go stale |
@@ -90,22 +90,106 @@ value = compute()  # noqa: PLR2004 -- the protocol fixes this port
   config, "strict" means one thing here (the word means different things in mypy, Pyright and
   Pyrefly).
 - Strict everywhere, tests and tools included. A legacy codebase would ratchet towards this
-  (Dify's real numbers were 46% coverage); a template starts at 100%.
-- Model data with frozen dataclasses and unions; `NewType` for ids; `ClassVar` for per-class
-  constants; `Final` for module constants. Use `match` with one `case` per variant; the checker
-  fails a missing one.
-- At the edge, parse into these types (Pydantic, strict mode, `extra="forbid"`) instead of passing
-  dicts inward: parse, don't validate.
-- ty (Astral) and Pyrefly are worth shadow-running before switching; speed is not defect-catching.
+  (Dify's real numbers were 46% coverage; see the ratchet below); a template starts at 100%.
+- Model data with `@final` frozen, slotted dataclasses joined in unions; `NewType` for ids; a class
+  with checked operations for quantities; `ClassVar` for per-class constants; `Final` for module
+  constants. Use `match` with one `case` per variant; the checker fails a missing one. Why each,
+  and how the checkers compare: [functional-patterns.md](functional-patterns.md) §3 and §4.
+- The core uses the standard library's dataclasses, not attrs, msgspec or Pydantic: they need no
+  dependency, every checker understands them, and `__post_init__` checks re-run on
+  `dataclasses.replace`. msgspec's `Struct(...)` doesn't validate on construction (only on decode),
+  so it can't guard an invariant. attrs earns its place only when many classes need declarative
+  validators. (Opinion, from probes of attrs 26.1 and msgspec 0.23; no independent benchmark
+  survived the research.)
+- At the edge, parse into these types instead of passing dicts or Pydantic models inward: parse,
+  don't validate. The boundary model is `ConfigDict(strict=True, extra="forbid", frozen=True)`
+  with a `Literal`-tagged discriminated union and ranges in the type (`src/ledger/cli.py`).
+- Why strict: lax Pydantic turns `"5"`, `5.0` and `True` into the int `5`/`5`/`1`, and `"yes"`,
+  `"off"` and `1` into booleans (Pydantic's conversion table). Strict mode is not total either:
+  **in JSON mode** it still accepts strings for `datetime`, `date`, `UUID` and `Decimal`, and arrays
+  for `tuple` and `frozenset`, so constrain those further (time zone, quantum).
+  `model_construct` skips validation entirely; never call it on untrusted data.
+
+### Why basedpyright, and not another checker
+
+Checked in December 2026; the evidence on bug-finding is thin, so the choice rests on what each
+checker can be configured to fail.
+
+| Checker | Bans written `Any` | Bans inferred `Any` | Match exhaustiveness | Why not the gate |
+|---|---|---|---|---|
+| basedpyright `recommended` | `reportExplicitAny` | `reportAny` + `reportUnknown*` | `reportMatchNotExhaustive` | (the gate) |
+| Pyright strict | No | `reportUnknown*` only | Yes, in strict | No `Any` ban |
+| mypy `--strict` | Extra flag (`disallow_any_explicit`) | Extra flag (`disallow_any_expr`) | Extra code (`exhaustive-match`) | Every strict part is an opt-in outside `--strict` |
+| Pyrefly strict | Extra code (`explicit-any`, off by default) | `implicit-any` | Not checked; `assert_never` works | Closest alternative; no independent evidence it finds more |
+| ty 1.0 | No | No general rule | Not checked; `assert_never` works | Never reports missing annotations; types them as `Unknown` |
+
+- `all` instead of `recommended` would add one rule, `reportIncompatibleUnannotatedOverride`, which
+  can't fire when everything is annotated.
+- Pyright, which basedpyright forks, led the typing-spec conformance suite in the latest checked
+  run (136 of 139, March 2026). No current run covers ty 1.0 or basedpyright itself.
+- ty and Pyrefly answer editor requests about 10 to 20 times faster than Pyright (Microsoft's
+  python-lsp-compare, December 2026). That is editor latency, not gate time or bug-finding.
+- ty now models Pydantic v2 `strict`, `frozen` and `extra="forbid"`; aliases, `model_validate` and
+  validator input types are still incomplete.
+- No shadow checker. Both claims that running a second checker pays off were refuted on checking,
+  and nobody has measured what one adds on top of basedpyright. Revisit when someone does.
+
+### Ratcheting a legacy codebase
+
+The template starts at zero diagnostics and needs no ratchet. To adopt the config on legacy code:
+
+1. Make the checker pass on a bounded subset first (mypy's docs say 5,000 to 50,000 lines).
+2. Turn strictness on per module as modules are finished: Pyright's `strict` path list or
+   `executionEnvironments`, mypy's per-module overrides; or start strict and subtract rules.
+3. Freeze the rest with `basedpyright --writebaseline`, which records today's errors so only new
+   ones fail. (The flag exists in the pinned 1.40.2; no study has shown how well baselines hold
+   up across upgrades.)
+
+### Immutability is shallow and static
+
+- `frozen=True` raises on attribute assignment, but `object.__setattr__` bypasses it and a `list`
+  inside a frozen object stays mutable. Fields of core types hold `tuple`, `frozenset` or other
+  frozen values; on 3.14, a map-like field is a tuple of pairs or `types.MappingProxyType`.
+- basedpyright, mypy and ty all reject assignment to a frozen field, reassigning a `Final` name,
+  writing a `ReadOnly` TypedDict key, item assignment on a `tuple` and `frozenset.add`. None of
+  them flags `object.__setattr__` or mutating a list held by a frozen object (probed 2026-12-02).
+- `ReadOnly` (PEP 705) applies to TypedDict keys only and is static-only; use it for boundary
+  shapes, not core invariants. `ReadOnly` attributes on classes (PEP 767) are a draft, and
+  `frozendict` (PEP 814) arrives in 3.15; neither exists on 3.14.
 
 ## Errors
 
-- Business outcomes are values: return a union and let the type checker force the caller to
-  handle it. The ledger never raises for a rejected command.
+Exceptions are Python's native error channel, and the language keeps investing in them
+(`ExceptionGroup`, `except*` and `add_note` in 3.11); it has no `Result` type. This template still
+returns values for business outcomes, because a union is the one error shape the type checker can
+make the caller handle. The tool behavior below was probed against this repo's config (Ruff
+0.17.6, basedpyright `recommended`, December 2026); sources in [sources.md](sources.md).
+
+- Business outcomes are values: return a union of frozen dataclasses, each with a stable `code`,
+  and let the type checker force the caller to handle it. The ledger never raises for a rejected
+  command. basedpyright fails a caller that reads a field without narrowing first.
+- Handle an outcome with `match`, one `case` per variant. Never `case _:` (or a defaulting `else`)
+  on an outcome or error union: basedpyright's `reportMatchNotExhaustive` then passes silently when
+  a new error code is added. Review checks this; no tool does.
+- Never return `None` for a failure. `T | None` makes the caller check, but loses the reason; `None`
+  means "absent", never "failed". No lint rule sees `except X: return None`.
+- No custom non-union `Outcome` class and no `returns` library. A class that isn't a union or enum
+  gets no exhaustiveness checking. `returns` needs a mypy-only plugin for most of its typing
+  (basedpyright gets plain generics), adds a second dialect (`bind`, `flow`), and its `@safe`
+  catches every `Exception` by default: a broad `except` no linter sees.
 - Raise only for programming errors (an invariant your own code broke) and let them crash.
 - Catch only specific exceptions, at the boundary that expects them, with the `try` as small as
   possible: `src/ledger/cli.py` catches `ValidationError` around one call. Never `except:` or
   `except Exception:` (Ruff fails both).
+- Ruff's gaps are by design: `BLE001` exempts a broad handler that re-raises (`raise`, `raise X from
+  err`) and one that logs with `exc_info` (`logger.exception`) even if it then swallows the error.
+  So: log once, at the boundary that decides the outcome; everywhere else let it propagate. A
+  handler never only logs and carries on.
+- Translating an error: `raise DomainSpecific(...) from err`. Only adding context and keeping the
+  type: `err.add_note(...)`, then `raise` (PEP 678). Data a caller must read is a typed attribute,
+  never text in the message or a note.
+- `except*` re-raises what it doesn't match, but `except* X: pass` still swallows `X`; `S110` fails
+  it here. Use groups only in the shell (`asyncio.TaskGroup`); the core has no concurrency.
 - Never `assert` to validate input; asserts vanish under `python -O` (Ruff `S101` outside tests).
 
 ## Docstrings
@@ -152,9 +236,10 @@ mechanically by tidy:
 | Magic numbers | `PLR2004` | |
 | Dead code | `F401`/`F841`/`ARG`, mutation testing (`no tests` mutants), the coverage of contracts | File-local only; whole-program unused functions and classes: review, or a manual vulture sweep (below) |
 | Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; add pylint `duplicate-code` or jscpd non-blocking if it grows |
-| Swallowed errors | `BLE001`, `E722`, `S110` | |
+| Swallowed errors | `BLE001`, `E722`, `S110`/`S112` (typed handlers too), `TRY400`, `TRY203` | Log-and-swallow with `logger.exception`, `return None` from a handler, `case _:` on an outcome union: review |
 | Untyped code, `Any` | basedpyright `recommended`, `reportAny`, `reportExplicitAny` | |
-| Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow |
+| Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow; `object.__setattr__` is not flagged |
+| Coerced boundary input | Pydantic strict mode, `extra="forbid"` | Strict JSON still parses strings into `datetime`, `UUID`, `Decimal` |
 | Feature envy across layers | Import Linter | Within a layer: review |
 | Stale or wrong comments | tidy (history, commented-out code), the comment rule | Truth of prose: review |
 
@@ -185,13 +270,19 @@ What agents do that humans less often do, and the check for each:
 - **Tautological tests.** A test that recomputes the expected value with the same logic as the code
   can't fail. Expected values come from the spec (the contract scenarios, the transcribed table in
   `tests/laws.py`), from a simpler independent computation, or from hand-worked examples. Mutation
-  testing finds tests that can't fail.
+  testing finds tests that can't fail; `tidy` rejects assertions that are always true. See
+  [test-quality.md](test-quality.md).
+- **Over-mocking.** Agents add mocks more often than people, and their mocks run without being
+  faithful. Core tests may not mock (`tidy`); the shell uses real fakes such as the in-memory store.
 - **Over-abstraction.** Interfaces with one implementation, factories for one product, layers that
   forward calls. Add a `Protocol` when a second implementation exists or a test needs one (the
   store has both).
 - **Docs that narrate the design journey.** "We first tried X, then switched to Y" belongs in an
   ADR or the commit. Docs and comments describe the end state.
 - **Weasel-word names.** `LedgerManager`, `AccountService`, `DataHelper`: see Naming.
-- **Broad `except` to make a failure go away.** Banned by lint; a failure is information.
+- **Broad `except` to make a failure go away.** Banned by lint; a failure is information. The
+  lint-clean variants (`logger.exception` then carry on, `return None`, `case _:`) are review's
+  job. No verified study measures how often agents do this; the rule rests on the cost of a
+  hidden failure, not on an agent rate.
 - **Weakening the check instead of fixing the code.** Suppressions need reasons, gate config is
   denied to agents, and specs and contracts are owner-approved.

@@ -48,6 +48,24 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Typeguard** (`ALL_ITEMS`) and **beartype** (samples one item per level): https://typeguard.readthedocs.io/en/latest/api.html · https://beartype.readthedocs.io/en/latest/math
 - **PyO3 / maturin:** https://pyo3.rs/ · https://www.maturin.rs/
 
+## Test quality
+
+- **mutmut** (stats run and per-function test selection; no diff-against-base mode; pragmas and
+  `do_not_mutate_patterns` for equivalent mutants): https://raw.githubusercontent.com/boxed/mutmut/master/README.rst
+  · changelog (3.4.0 `mutate_only_covered_lines`, 3.5.0 `type_check_command`): https://data.safetycli.com/packages/pypi/mutmut/changelog?page=2
+- **Cosmic Ray `cr-filter-git`** (skips mutations off lines changed against a branch): https://cosmic-ray.readthedocs.io/en/latest/how-tos/filters.html
+- **Hypothesis settings and the built-in `ci` profile:** https://hypothesis.readthedocs.io/en/latest/reference/api.html
+  · replaying failures and `GitHubArtifactDatabase`: https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html
+  · stateful testing: https://hypothesis.readthedocs.io/en/latest/stateful.html
+- **Inozemtseva and Holmes, ICSE 2014:** coverage is not strongly correlated with suite
+  effectiveness once size is controlled (31,000 suites, five Java systems). https://cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf
+- **Hora and Robbes, MSR 2026:** agents add mocks in 36% of test-changing commits against 26%. https://arxiv.org/abs/2602.00409
+- **MockBench** (preprint, Oct 2026): agent mocks are executable but not more faithful. https://arxiv.org/pdf/2610.14629
+- **LLM oracles follow the implementation** (GPT-3.5, 24 Java projects): https://arxiv.org/html/2410.21136v1
+- **Test smells in LLM-written tests** (assertion roulette in 92.8–99%): https://arxiv.org/html/2410.10628v2
+- **CrossHair limitations** and the **hypothesis-crosshair** backend: https://crosshair.readthedocs.io/en/latest/limitations.html
+  · https://github.com/pschanely/hypothesis-crosshair · maintainer notes: https://gist.github.com/Zac-HD/28a81c7fc9c73637eba4b2f675bb3b5a
+
 ## Python code quality and typing
 
 - **PEP 8** and **PEP 257:** https://peps.python.org/pep-0008/ · https://peps.python.org/pep-0257/
@@ -55,10 +73,15 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Ruff** (explicit `lint.select`, rule groups, defaults): https://docs.astral.sh/ruff/linter/ · https://docs.astral.sh/ruff/settings/
 - **basedpyright** (`recommended` mode, `reportAny`, `reportExplicitAny`): https://docs.basedpyright.com/latest/configuration/config-files/ · https://docs.basedpyright.com/latest/benefits-over-pyright/new-diagnostic-rules
 - **ty 1.0** (vendor-reported speed, not defect-catching): https://astral.sh/blog/ty-1.0 · **Pyrefly:** https://pyrefly.org/en/docs/compare/
+- **Checker comparison** (Any bans, exhaustiveness, unannotated code): https://github.com/DetachHead/basedpyright/blob/main/docs/configuration.md · https://mypy.readthedocs.io/en/stable/error_code_list2.html · https://pyrefly.org/en/docs/migrate/mypy/strict-mode/ · https://docs.astral.sh/ty/reference/typing-faq · https://typing.python.org/en/latest/guides/unreachable.html
+- **Typing-spec conformance** (Pyright 136/139, March 2026): https://pyrefly.org/blog/typing-conformance-comparison/ · **LSP latency:** https://github.com/microsoft/python-lsp-compare/blob/main/latest-results.md
+- **ty's Pydantic support:** https://docs.astral.sh/ty/features/third-party/pydantic/
+- **Legacy ratchet** (per-module strictness): https://mypy.readthedocs.io/en/stable/existing_code.html
 - **Dify's type-coverage ratchet** (46% coverage): https://pyrefly.org/blog/dify-pyrefly-coverage-ci
 - **Agent PRs in Python repos** (89% smells, MSR '26): https://arxiv.org/pdf/2601.20109
 - **AI commits at scale** (22.7% of issues survive): https://arxiv.org/abs/2603.28592
 - **LLM Java smells** (+63%): https://arxiv.org/html/2510.03029v1 · **CodeSmellEval** (broad-except propensity): https://arxiv.org/pdf/2412.18989v1.pdf
+- **Error handling:** PEP 654 (`ExceptionGroup`, `except*`) https://peps.python.org/pep-0654/ · PEP 678 (`add_note`) https://peps.python.org/pep-0678/ · exhaustiveness with `assert_never` https://typing.python.org/en/latest/guides/unreachable.html · mypy `exhaustive-match` (off by default, not in `--strict`) https://github.com/python/mypy/issues/13597 · Ruff BLE001 exemptions https://docs.astral.sh/ruff/rules/blind-except/ · `returns` mypy plugin https://returns.readthedocs.io/en/latest/pages/contrib/mypy_plugins.html and `@safe` https://returns.readthedocs.io/en/0.25.0/pages/result.html
 - **Inaccurate LLM comments** (about one in five): https://arxiv.org/abs/2406.14836
 - **Comment Traps** (commented-out code copied by assistants, FSE 2026): https://arxiv.org/abs/2512.20334
 - **Ousterhout vs Martin on comments:** https://github.com/johnousterhout/aposd-vs-clean-code
@@ -75,6 +98,17 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Benchmark-derived thresholds** (Alves, Ypma, Visser, ICSM 2010; Java and C#, no defect data): https://doi.org/10.1109/ICSM.2010.5609747
 - **Complexity vs size** (R² 0.40-0.44 over 24M methods and functions; Landman et al., JSEP 2015): https://homepages.cwi.nl/~jurgenv/papers/JSEP-2015.pdf
 - **Size effects differ per project** (23 Java systems; Tahir et al., EMSE 2021): https://arxiv.org/abs/2106.04687
+
+## Domain modeling and exhaustiveness
+
+- **Exhaustiveness with `assert_never`** (typing council guide): https://typing.python.org/en/latest/guides/unreachable.html
+- **NewType** (static only; arithmetic returns the base type): https://typing.python.org/en/latest/spec/aliases.html · https://docs.python.org/3/library/typing.html#newtype
+- **dataclasses** (frozen is emulated; `replace` calls `__init__`): https://docs.python.org/3/library/dataclasses.html
+- **mypy `exhaustive-match`** (opt-in): https://github.com/python/mypy/blob/master/docs/source/error_code_list2.rst · nested class patterns don't narrow: https://github.com/python/mypy/issues/19081
+- **ty's match narrowing** (no exhaustiveness rule): https://github.com/astral-sh/ruff/pull/19508
+- **PEP 705** (ReadOnly TypedDict), **PEP 767** (ReadOnly attributes, draft), **PEP 800** (disjoint bases, not sealing), **PEP 814** (frozendict, 3.15): https://peps.python.org/pep-0705/ · https://peps.python.org/pep-0767/ · https://peps.python.org/pep-0800/ · https://peps.python.org/pep-0814/
+- **Pydantic conversion table** (lax coercions; what strict JSON still accepts): https://pydantic.dev/docs/validation/latest/concepts/conversion_table/
+- **attrs, why not dataclasses:** https://www.attrs.org/en/stable/why.html
 
 ## CI and supply chain
 
