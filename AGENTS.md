@@ -56,7 +56,8 @@ Every PR says which one it is (the PR template asks):
   every spec has `replay-matches`.
 - Tidy (`tools/tidy.py`): files ≤ 800 lines; suppressions give a reason; to-dos name an issue; no
   commented-out code; no change-history comments; module constants have a docstring; the guard
-  config stays; `tools/` uses the standard library only.
+  config stays; `tools/` uses the standard library only; no assertion that is always true; no
+  mocks in `tests/core` (the core is pure: call it). Why: [docs/test-quality.md](docs/test-quality.md).
 - Supply chain: `uv.lock` is used with `--locked` everywhere; `uv.toml` refuses releases younger
   than 7 days; pip-audit checks every locked package.
 
@@ -77,6 +78,11 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
   only sees valid values.
 - Every invariant in `specs/` has a property or law.
 - Names follow PEP 8 and say what a thing is; no `Manager`, `Service`, `Helper`, `Util`.
+- Before writing a function, search for one that already does it and reuse it; agents measurably
+  re-implement existing logic.
+- Don't refactor code the task doesn't need; keep the diff to the change you were asked for.
+- When a check fails, fix the code, never delete the behavior that triggered it. After a fix turns
+  the gate green, reread the diff for removed behavior.
 
 ## Comments
 

@@ -2,7 +2,7 @@
 
 - **Owner:** @pingu1m
 - **Status:** approved
-- **Version:** 2 (2026-12-01): retries are recognized by exact command id, not by id order
+- **Version:** 3 (2026-12-02): adds the account summary read model and its two invariants
 - **Implemented by:** `src/ledger/core`
 
 This is the human-approved meaning of the ledger. Agents implement and check against it; they never
@@ -43,6 +43,8 @@ although it was never applied.
 | `accepted-events-replay` | every event the rules accept can be applied | law `accepted_events_always_replay` (Hypothesis in the gate, CrossHair in CI) |
 | `closed-is-final` | nothing is recorded after `closed` | property `test_nothing_follows_a_close` |
 | `error-codes` | rejection codes are stable | contract `contracts/ledger/basic.scenario` |
+| `projection-matches-replay` | the account summary, folded from the log, agrees with the replayed account: deposits − withdrawals = balance, and closed iff the account is closed | property `test_the_summary_matches_the_replayed_account` |
+| `projection-resumes` | a summary resumed from any tracking position, or caught up twice, equals one uninterrupted pass | properties `test_resuming_from_any_position_gives_the_same_summary`, `test_catching_up_again_changes_nothing` |
 
 ## Examples and counterexamples
 

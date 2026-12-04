@@ -9,6 +9,10 @@
 - Every module-level constant has a docstring saying what it is and why it has that value.
 - The guard config that keeps the core pure and the type checker strict is still present.
 - `tools/` imports only the standard library, so the gate can't depend on what it checks.
+- No test asserts something that is always true (`assert True`, `assert x == x`): agents write
+  these to make a test pass, and they check nothing.
+- Core tests use no mocks: the core is pure, so a mock there replaces the behavior under test.
+  Coding agents add mocks more often than people do (Hora and Robbes, MSR 2026).
 """
 
 import ast
@@ -63,6 +67,15 @@ REQUIRED_LINES = [
 ]
 """Lines that must stay, because removing them would quietly switch a guarantee off."""
 
+MOCK_MODULES = ("unittest.mock", "mock", "pytest_mock")
+"""Test-double libraries that have no place in tests of the pure core."""
+
+MOCK_FIXTURES = frozenset({"mocker", "monkeypatch"})
+"""Pytest fixtures that patch behavior; a core test that asks for one is mocking."""
+
+CORE_TESTS = "tests/core/"
+"""Where the tests of the pure core live."""
+
 STDLIB = sys.stdlib_module_names
 """Modules `tools/` may import, besides its own."""
 
@@ -99,7 +112,56 @@ def check_text(shown: str, text: str) -> list[str]:
         f"{shown}:{number}: constant without a docstring below it"
         for number in _bare_constants(text)
     ]
+    if shown.startswith("tests/"):
+        tree = ast.parse(text)
+        problems += [
+            f"{shown}:{number}: assertion is always true; assert what the code must do"
+            for number in _tautologies(tree)
+        ]
+        if shown.startswith(CORE_TESTS):
+            problems += [
+                f"{shown}:{number}: mock in a core test; the core is pure, call it directly"
+                for number in _mocks(tree)
+            ]
     return problems
+
+
+def _tautologies(tree: ast.Module) -> list[int]:
+    """Return the line of each `assert` that cannot fail, whatever the code under test does."""
+    found: list[int] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assert):
+            continue
+        test = node.test
+        truthy = isinstance(test, ast.Constant) and bool(test.value)
+        non_empty = isinstance(test, ast.Tuple | ast.List) and bool(test.elts)
+        if truthy or non_empty or _same_both_sides(test):
+            found.append(node.lineno)
+    return found
+
+
+def _same_both_sides(test: ast.expr) -> bool:
+    """Whether a comparison like `x == x` or `x is x` compares one expression with itself."""
+    reflexive = (ast.Eq, ast.Is, ast.LtE, ast.GtE)
+    return (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], reflexive)
+        and ast.dump(test.left) == ast.dump(test.comparators[0])
+    )
+
+
+def _mocks(tree: ast.Module) -> list[int]:
+    """Return the line of each mock import or mock fixture parameter."""
+    found: list[int] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom) and _imports_a_mock(node):
+            found.append(node.lineno)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            parameters = {argument.arg for argument in node.args.args}
+            if parameters & MOCK_FIXTURES:
+                found.append(node.lineno)
+    return found
 
 
 def _comment_problems(comment: str) -> list[str]:
@@ -170,6 +232,16 @@ def _bare_constants(text: str) -> list[int]:
 
 def _is_string(node: ast.expr) -> bool:
     return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def _imports_a_mock(node: ast.Import | ast.ImportFrom) -> bool:
+    """Whether an import statement brings in a test-double library."""
+    if isinstance(node, ast.Import):
+        names = [alias.name for alias in node.names]
+    else:
+        module = node.module or ""
+        names = [module, *(f"{module}.{alias.name}" for alias in node.names)]
+    return any(name in MOCK_MODULES for name in names)
 
 
 def _check_std_only(shown: str, text: str, tools: Path) -> list[str]:
