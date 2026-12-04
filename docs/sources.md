@@ -72,6 +72,13 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 - **Pydantic strict mode** (coercion by default; strict JSON vs Python differ): https://docs.pydantic.dev/latest/concepts/strict_mode/
 - **Typeguard** (`ALL_ITEMS`) and **beartype** (samples one item per level): https://typeguard.readthedocs.io/en/latest/api.html · https://beartype.readthedocs.io/en/latest/math
 - **PyO3 / maturin:** https://pyo3.rs/ · https://www.maturin.rs/
+- **PyO3 boundary behavior** (out-of-range int raises `OverflowError`; `PanicException` is a
+  `BaseException`; free-threading default since 0.28): https://pyo3.rs/main/doc/src/pyo3/panic.rs ·
+  https://docs.rs/crate/pyo3/0.29.1/source/guide/src/free-threading.md · https://github.com/pyo3/maturin-action
+- **Cedar's verification-guided development** (Lean model, proofs about the model, differential
+  random testing of the Rust code; ~185 s for proofs and models per change; daily 6 h fuzzing per
+  target): https://arxiv.org/abs/2407.01688 · https://github.com/cedar-policy/cedar-spec ·
+  https://aws.amazon.com/blogs/opensource/lean-into-verified-software-development
 
 ## Test quality
 

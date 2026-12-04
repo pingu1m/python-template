@@ -39,7 +39,7 @@ although it was never applied.
 | `replay-matches` | replaying the stored events reproduces the live state | property `test_replaying_the_log_reproduces_the_state` |
 | `idempotent-retry` | re-sending a command that produced events changes nothing | property `test_retrying_an_applied_command_is_a_no_op` |
 | `no-lost-commands` | under any interleaving of concurrent clients, every command reported applied is stored exactly once, on the history it was decided on, and the history replays | simulation `test_concurrent_clients_never_lose_or_duplicate_commands` |
-| `decide-matches-spec` | for every status and command, the outcome is exactly the one in the contract table | law `decide_matches_the_spec` (Hypothesis in the gate, CrossHair in CI) |
+| `decide-matches-spec` | for every status and command, the outcome is exactly the one in the contract table | law `decide_matches_the_spec` (Hypothesis in the gate, CrossHair in CI); differential test `test_python_core_agrees_with_the_lean_model` against the proved Lean model in `verification/lean-model` (CI's lean job) |
 | `accepted-events-replay` | every event the rules accept can be applied | law `accepted_events_always_replay` (Hypothesis in the gate, CrossHair in CI) |
 | `closed-is-final` | nothing is recorded after `closed` | property `test_nothing_follows_a_close` |
 | `error-codes` | rejection codes are stable | contract `contracts/ledger/basic.scenario` |
