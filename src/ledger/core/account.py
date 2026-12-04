@@ -10,6 +10,7 @@ An `Account` is two parts with different jobs, kept apart on purpose:
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import final
 
 from ledger.core.command import (
     CloseAccount,
@@ -35,11 +36,13 @@ from ledger.core.event import AccountClosed, AccountOpened, Deposited, Event, Wi
 from ledger.core.money import ZERO, Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Unopened:
     """No `AccountOpened` event yet."""
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Open:
     """Open, with its current balance."""
@@ -47,6 +50,7 @@ class Open:
     balance: Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Closed:
     """Closed for good."""
@@ -56,6 +60,7 @@ Status = Unopened | Open | Closed
 """The business state the rules depend on. A balance exists only while the account is open."""
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Account:
     """One account: its business status plus the ids of the commands already applied to it."""

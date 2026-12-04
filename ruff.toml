@@ -45,6 +45,11 @@ max-branches = 12
 max-returns = 6
 max-statements = 50
 
+[lint.flake8-bandit]
+# S110/S112 also fail `except ValueError: pass` / `continue` and `except* X: pass`, not only bare
+# and broad handlers: a swallowed specific error is still a swallowed error.
+check-typed-exception = true
+
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 

@@ -1,7 +1,9 @@
 """Hypothesis settings shared by every test.
 
 Deadlines are off because shared CI runners pause at random and a slow example is not a bug. In CI
-the search is derandomized, so a failure reproduces from the commit alone.
+the search is derandomized, so a failure reproduces from the commit alone. This `ci` profile
+replaces Hypothesis's built-in one, which matches it except that it suppresses the `too_slow` health
+check; here a strategy that turns slow fails instead of quietly running fewer examples.
 """
 
 import os
