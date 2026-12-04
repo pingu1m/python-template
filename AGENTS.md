@@ -39,7 +39,9 @@ uv run lint-imports                       # architecture contracts
 
 Every PR says which one it is (the PR template asks):
 
-- **equivalence**: a refactor; behavior must not change.
+- **equivalence**: a refactor; behavior must not change. Pin behavior first (an existing spec
+  property, or a characterization test committed before the change) and say which in the PR. A
+  green type check or a tool's refactor is not evidence. One refactoring per commit.
 - **same contract**: new implementation, same spec; properties, laws and contracts must still pass.
 - **bug fix**: unchanged outside the defect; add a failing test first.
 - **new behavior**: needs a spec change in `specs/` and a contract change in `contracts/`, which only a human approves.
@@ -83,6 +85,8 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
 - Don't refactor code the task doesn't need; keep the diff to the change you were asked for.
 - When a check fails, fix the code, never delete the behavior that triggered it. After a fix turns
   the gate green, reread the diff for removed behavior.
+- Size limits are prompts to look, not targets. Extract a function only when it has a real name
+  and one job; no one-line forwarders, no `part_two` helpers ([why](docs/code-quality.md)).
 
 ## Comments
 

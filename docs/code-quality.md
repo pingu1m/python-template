@@ -226,6 +226,73 @@ mechanically by tidy:
 - **change-history comments** ("added", "previously", "now uses"): describe the end state.
 - **to-dos without an issue**: `TODO(#123)`.
 
+## Deep vs shallow: function and module size
+
+Clean Code says functions should be very small; A Philosophy of Software Design says modules
+should be deep (a narrow interface over real work) and warns against splitting what must be read
+together. Both are **opinion**. Martin writes that he cannot cite research showing very small
+functions are better, and a 2022 review found no controlled experiments on function size
+(Braver and Feitelson). Observational data is Java or Cobol and mixed: class size correlates only
+weakly with defects, and no study finds a size threshold. Deep modules have no empirical test
+that we found.
+
+The controlled studies that exist support a narrower rule than either book:
+
+- Extracting a method helped on hard tasks and hurt on simple ones (Java novices, eye tracking,
+  2026).
+- Extracting intermediate variables helped Python-experienced readers only when the names were
+  meaningful; `tmp1` gave no benefit (Cates, Yunik, Feitelson).
+- Humans split long Python functions at `if` and `try` blocks, not along data flow, so "extracted"
+  does not mean "well cut".
+
+So in this template the size limits (`C901`, `PLR09xx`, 800-line files) are prompts to look, not
+targets:
+
+- Extract when the piece has a name that says what it does and one cohesive job. If the name would
+  be `part_two` or `helper`, leave the code inline.
+- Prefer a function with a narrow signature and real work inside over a chain of one-line
+  forwarders. A helper called from one place that only renames its caller's variables is shallow.
+- Choose a function over a class unless there is state that must stay consistent across calls.
+  (Convention and opinion; no evidence either way for Python.)
+- Do not split a file to get under a line limit; split when two parts have different reasons to
+  change.
+
+## Refactoring safely
+
+Refactoring means behavior does not change, and that has to be shown, not assumed. The PR says
+**equivalence** (see AGENTS.md).
+
+**Tools help but do not prove.**
+
+- Rope (rename, inline, move) failed on real code: a 2025 preprint found hundreds of failures
+  across its refactorings on one project, caught only by a type-check comparison that cannot see
+  behavior changes (unreviewed preprint, Rope 1.3.0).
+- LibCST codemods are tested by before-and-after code strings; the docs promise no behavior
+  guarantee.
+- Ruff fixes are marked safe or unsafe (tool documentation; not checked in this research). Review
+  every fix applied with `--unsafe-fixes`.
+- Python can break the assumptions behind a catalog step: `getattr` by name, monkeypatching,
+  decorators, dynamic dispatch, re-exports. A green type check after a tool edit means no new
+  type errors, nothing more.
+
+**Evidence that behavior held, in order of strength:**
+
+1. A spec property or law that already covers the code (this template's default evidence).
+2. A characterization test written before the change that pins current behavior, even where it is
+   wrong; commit it first, separately.
+3. An old-vs-new Hypothesis property: keep the old function as a reference oracle for the life of
+   the PR, assert equal results on generated inputs, delete the oracle before merge. Oracle-style
+   properties are the most common real-world Hypothesis pattern (30% of 367 sampled tests), but
+   Ghostwriter fully automated only 18% of the eligible ones; write these by hand.
+4. Mutation testing on the touched code: it shows whether tests 1 to 3 can fail at all. (Common
+   practice; not measured in this research.)
+
+**Agents and refactoring.** In a 2026 benchmark, agents followed a specified refactoring well but
+often missed the refactorings humans chose when told only an area to improve. Splitting the work
+into propose, review, then implement improved alignment (CodeTaste; abstract only, not
+Python-specific). Give an agent the refactoring to perform, ask for a proposal first when you
+cannot, and keep one refactoring per commit.
+
 ## Smells and the tool that catches each
 
 | Smell | Caught by | Gap |
