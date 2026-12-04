@@ -21,7 +21,11 @@ They do no I/O and read no clock or random numbers, so the same input always giv
 [`src/ledger/shell`](../src/ledger/shell) handles storage and other effects. Import Linter fails
 the gate if the core ever imports the shell, Pydantic, or `os`, `sys`, `io`, `pathlib`, `time`,
 `datetime`, `random`, `secrets`, `uuid`, `socket`, `http`, `urllib`, `asyncio`, `threading`,
-`subprocess`, `sqlite3` or `logging` (see [`.importlinter`](../.importlinter)).
+`subprocess`, `sqlite3` or `logging` (see [`.importlinter`](../.importlinter)). It also forbids
+`importlib`, `builtins`, `runpy`, `pkgutil` and `ctypes`, which load code by name, and
+`tests/core/test_purity.py` rejects a bare `__import__`, `exec`, `eval` or `compile` in the core,
+which no import contract can see. [ARCHITECTURE.md](../ARCHITECTURE.md) lists what each check
+catches.
 
 **Why it helps:** an agent's change to the core can be checked by calling the function, with no
 mocks, timing or network to fake. Mistakes stay local.
@@ -34,6 +38,19 @@ that on generated histories.
 
 **Why it helps:** every change is an auditable fact, and a bug that corrupts state shows up as a
 replay mismatch.
+
+`decide`, `evolve` and an initial state are the *decider* pattern as Jérémie Chassaing defines it.
+He also calls the state "just a projection" that makes decisions easier or faster, and returns no
+events for a command that finds nothing to do (an idempotent command), which is what `decide` does
+for a retried id.
+
+**Read models are folds too.** [`summary.py`](../src/ledger/core/summary.py) projects the same
+log into an `AccountSummary` with a tracking `position`: how many events it has folded. The
+`eventsourcing` library makes a materialised view reliable by processing events in order, storing
+the view's update atomically with a unique tracking record, and resuming from the last one. The
+pure half of that is here: `catch_up` skips what the position says it has seen, so a resumed or
+repeated catch-up equals one pass (`projection-resumes` in the spec). A real shell stores the
+summary and its position in one write.
 
 **Required.** Every domain in a project built from this template is event-sourced, and every spec
 package must include a `replay-matches` invariant (the gate's spec-evidence check fails without one).
@@ -135,7 +152,9 @@ and CrossHair searches them symbolically in CI. Neither is a proof (see
 ## 8. Effects behind protocols, as substitutable interpreters
 
 Storage is the `EventStore` `Protocol` with an in-memory implementation. `handle` only loads,
-decides and appends, and uses an optimistic length check for concurrency. Tests and the simulation
+decides and appends, and uses an optimistic length check for concurrency: the decider pattern's
+"append only if the stream is still at the version I read", with the length as the version. On a
+`Conflict` the caller reloads and decides again. Tests and the simulation
 run the real logic against in-memory and deliberately broken stores.
 
 ## How each technique is enforced
@@ -146,7 +165,7 @@ and before an agent stops (`.claude/hooks/`), and in CI.
 
 | Technique | Enforced by |
 |---|---|
-| 1. Pure core | Import Linter forbids the shell, Pydantic and I/O, clock, randomness, OS and network modules in `ledger.core`; tidy fails if that contract is removed |
+| 1. Pure core | Import Linter forbids the shell, Pydantic, dynamic loaders (`importlib`, `builtins`) and I/O, clock, randomness, OS and network modules in `ledger.core`; `test_purity.py` rejects a bare `__import__`/`exec`/`eval`/`compile`; tidy fails if that contract is removed |
 | 2. Event sourcing | spec-evidence requires a `replay-matches` invariant, backed by a real test, in every spec package |
 | 3. Illegal states unrepresentable | basedpyright `reportMatchNotExhaustive`; `@final` variants; frozen dataclasses (a discipline Python doesn't fully enforce); type design is judged when the spec is approved |
 | 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the type and range checks fail loudly, on `replace` too; `NewType` ids |
@@ -171,6 +190,30 @@ Add these when a project needs them.
   both versions on the same generated inputs and compare (`crosshair diffbehavior` does this
   symbolically).
 - **A verified Rust core** via PyO3 for rules that need a proof ([deeper-verification.md](deeper-verification.md)).
+- **Snapshots**, only when a stream gets long. Chassaing calls reloading every event "perfectly
+  reasonable for short streams" (under about 100 events). A snapshot is state at a version, and
+  it goes stale whenever the state's shape changes, so it needs a version and an upcast too.
+- **Upcasting** when an event's shape changes: keep stored events immutable and convert old
+  versions as they are read. The `eventsourcing` library does this with a `class_version` and
+  `upcast_vX_vY` methods, for events and snapshots alike.
+
+## Event-sourcing pitfalls reported from production
+
+The best evidence is a grounded-theory study of 19 event-sourced systems and 25 engineers (Overeem
+et al., *Journal of Systems and Software*, 2021). None of the 19 is written in Python; the
+lessons are about the pattern, not the language. Its five challenges, and where this template
+stands:
+
+| Reported challenge | Here |
+|---|---|
+| Evolving events (12 engineers use upcasters; loading slows as upcasters stack up, and a store of many schemas is harder to analyse; rewriting events in place breaks immutability) | not needed yet; when it is, upcast on read as above and give each upcaster a property test that replays old events |
+| Rebuilding projections is slow (10 engineers) | the read model is a separate fold with its own position, so it can be rebuilt alone; make each projection independent for the same reason |
+| Steep learning curve | the `decider-core` skill and this page |
+| Lack of mature tooling | the core needs none: the store is a `Protocol` |
+| Personal data in an immutable log | out of scope; the study's systems anonymise and rewrite events, or keep personal data in a separate store |
+
+Practitioner reports (opinion, not measurement) add: projections must tolerate the same event
+twice, and snapshots must be regenerated when the aggregate's shape changes.
 
 ## Two things that are not FP techniques but make the FP pay off
 

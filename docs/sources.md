@@ -36,6 +36,31 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Certificate-Carrying Patch Promotion:** https://neurips.cc/virtual/2026/171439
 - **The Rust sibling** of this template (Kani, Lean model, Aeneas): `pingu1m/rust-template`
 
+## Architecture enforcement
+
+Checked 2026-12-02 against each tool's own docs and release metadata.
+
+- **Import Linter** 2.17 (2026-11-18): contract types forbidden, layers, independence, protected,
+  acyclic_siblings, private_modules; unmatched `ignore_imports` is an error by default. https://import-linter.readthedocs.io/en/stable/release_notes/ · https://import-linter.readthedocs.io/en/stable/contract_types/
+- **Grimp**: external packages, stdlib included, are squashed nodes; TYPE_CHECKING imports kept
+  unless excluded. https://grimp.readthedocs.io/en/v3.16/_sources/usage.rst.txt
+- **Tach** (now `tach-org/tach`, v0.35.3, 2026-10-06): ignores TYPE_CHECKING imports by default;
+  dynamic string-path imports not supported. https://github.com/tach-org/tach
+- **pytest-archon**: rules as pytest tests, transitive by default. https://github.com/jwbargsten/pytest-archon
+- **PyTestArch** 5.1.1 (2026-11-08): rules as pytest assertions, no CLI. https://pypi.org/project/pytestarch
+- The loophole table in `ARCHITECTURE.md` was produced by planting each import in the core and
+  running `lint-imports`.
+
+## Event sourcing
+
+- **The decider** (Chassaing, 2021): decide, evolve, initial state, terminal; optimistic append
+  with an expected version; snapshots as an optimisation for long streams. https://thinkbeforecoding.com/post/2021/12/17/functional-event-sourcing-decider
+- **`eventsourcing` library**: projections with unique tracking records written atomically with
+  the view; catch-up subscriptions; `class_version` and `upcast_vX_vY`. https://eventsourcing.readthedocs.io/en/stable/topics/projection.html · https://eventsourcing.readthedocs.io/en/stable/topics/domain.html
+- **Overeem, Spoor, Jansen, Brinkkemper**, "An Empirical Characterization of Event Sourced Systems
+  and Their Schema Evolution — Lessons from Industry", JSS 178 (2021): 19 systems, 25 engineers,
+  five challenges. https://arxiv.org/abs/2104.01146
+
 ## Python verification
 
 - **Nagini** (static verifier for a typed Python subset): https://pm.inf.ethz.ch/publications/EilersMueller18.pdf · https://github.com/marcoeilers/nagini
