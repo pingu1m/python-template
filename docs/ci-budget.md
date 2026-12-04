@@ -1,18 +1,20 @@
 # CI budget
 
-**Status:** the template's CI runs the gate, diff-scoped mutation testing and a non-blocking
-CrossHair job. The budget rules, caching and deferred-check machinery below apply as volume grows.
+**Status:** the template's CI runs the gate, the Lean model with its differential test,
+diff-scoped mutation testing and a non-blocking CrossHair job. The budget rules, caching and
+deferred-check machinery below apply as volume grows.
 
 ## What the template costs today
 
 | Where | What | Time |
 |---|---|---|
 | Local, every edit (hook) | Ruff format + check | well under a second |
-| Local, before stopping (hook) | Ruff, basedpyright, pytest | about 4 s |
+| Local, before stopping (hook) | Ruff, basedpyright, pytest, Import Linter, tidy, spec-evidence | about 4 s |
 | Local, full gate | 9 gates | about 4 s (format and lint 0.0 s, types 0.9 s, tests 2.5 s, imports 0.1 s, audit 0.2–1.3 s) |
-| Local, mutation on the whole package | 216 mutants | about 7.5 s |
+| Local, mutation on the whole package | 251 mutants, all killed | about 7 s (Apple M4 Pro) |
 | Local, CrossHair on the laws | 4 laws | under 1 s |
-| CI, per job | gate, mutants, crosshair | under a minute each, mostly setup |
+| Local, Lean model | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |
+| CI, per job | gate, lean, mutants, crosshair | under a minute each, mostly setup |
 
 Keep it there: no CI job should take more than a few minutes. If one grows, split or scope it
 before adding runners.

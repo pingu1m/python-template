@@ -19,7 +19,6 @@ from ledger.core import (
 )
 
 small_amounts = st.integers(0, 1_000).map(Amount)
-any_amounts = st.integers(0, MAX_MINOR_UNITS).map(Amount)
 
 
 def command_kinds(

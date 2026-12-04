@@ -14,7 +14,10 @@ advisory.
    `[tool.mutmut]`, the required lines in `tools/tidy.py`, and the codemap in `ARCHITECTURE.md`.
 4. **Branch protection on `main`** (a ruleset):
    - Require a pull request before merging.
-   - Require status checks: `gate` (add `mutants` once PRs are flowing). Leave `crosshair` optional.
+   - Require status checks: `gate` and `lean` (add `mutants` once PRs are flowing). Leave
+     `crosshair` optional. `evidence.json` records only the `gate` job's gates, not Lean or
+     mutation results, and the oracle tests skip in the `gate` job, so `lean` must be a required
+     check of its own: a skipped oracle test is not a pass.
    - Require review from code owners.
    - Block force pushes and branch deletion.
    - Enable the **merge queue**; the CI workflow already runs on `merge_group`.

@@ -26,9 +26,10 @@ work than it does in the Rust template.
    without the owner.
 6. **Evidence per change:** unit tests, Hypothesis properties and laws, contract scenarios and a
    concurrency simulation in the gate; mutation testing on changed files for PRs; CrossHair as
-   non-blocking symbolic search; an evidence file bound to the commit.
-7. **Proofs live outside Python.** When a rule needs one, it moves to a Rust core (PyO3) or is
-   checked against a Lean model.
+   non-blocking symbolic search; a differential test against a proved Lean model
+   (`verification/lean-model/`, the `lean` job); an evidence file bound to the commit.
+7. **Proofs live outside Python.** The ledger's laws are proved about a Lean model and Python is
+   checked against it; a rule that needs a proof about shipped code moves to a Rust core (PyO3).
 
 ## Consequences
 

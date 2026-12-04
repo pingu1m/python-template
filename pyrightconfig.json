@@ -1,6 +1,6 @@
 // basedpyright, the blocking type checker. Human-owned (AGENTS.md no-go zones).
 // 'recommended' turns on every rule and fails on any diagnostic; reportAny and reportExplicitAny
-// ban Any. `tools/tidy.py` fails if those three lines go. Why: docs/code-quality.md.
+// ban Any. `tools/tidy.py` fails if those lines go. Why: docs/code-quality.md.
 {
   "include": ["src", "tests", "tools"],
   "exclude": ["mutants", ".venv"],

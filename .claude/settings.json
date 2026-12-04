@@ -27,10 +27,15 @@
       "Edit(./specs/**)",
       "Write(./specs/**)",
       "Edit(./pyproject.toml)",
+      "Write(./pyproject.toml)",
       "Edit(./tools/**)",
       "Write(./tools/**)",
       "Edit(./.claude/**)",
-      "Write(./.claude/**)"
+      "Write(./.claude/**)",
+      "Edit(./verification/**)",
+      "Write(./verification/**)",
+      "Edit(./tests/laws.py)",
+      "Write(./tests/laws.py)"
     ],
     "deny": [
       "Bash(uv publish:*)",
@@ -38,6 +43,7 @@
       "Bash(git push -f:*)",
       "Bash(git reset --hard:*)",
       "Bash(git add -A:*)",
+      "Bash(git add .:*)",
       "Bash(git commit --no-verify:*)",
       "Edit(./.github/**)",
       "Write(./.github/**)",

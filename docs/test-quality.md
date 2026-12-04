@@ -19,8 +19,8 @@ the full report is `python-07-test-quality.md` in the research notes.
 ## Mutation testing: mutmut, not Cosmic Ray
 
 - **Why mutmut is fast.** A first "stats" run records which tests reach which function; each mutant
-  then runs only those tests, in a forked process. Whole package here: about 215 mutants in under
-  two minutes on a laptop, 0 survivors.
+  then runs only those tests, in a forked process. Whole package here: 251 mutants, all killed,
+  in about 7 s on an Apple M4 Pro.
 - **Diff scope is ours to build.** mutmut has no "changed since the base branch" mode. Its cache only
   re-tests functions changed since its own last run, and git is used only to invalidate that cache.
   So `tools.gate mutants BASE` takes `git diff BASE...HEAD`, maps each changed file to a mutant-name

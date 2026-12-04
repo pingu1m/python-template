@@ -17,15 +17,19 @@ It is a small, working project (an event-sourced example ledger) that already ha
   scenarios (`contracts/`) that agents read but don't change without the owner.
 - **Evidence at several strengths:** unit tests, Hypothesis properties, laws that Hypothesis samples
   and CrossHair searches, the shared contract scenarios, a deterministic concurrency simulation
-  (with a test that it catches a broken store), and diff-scoped mutation testing.
+  (with a test that it catches a broken store), diff-scoped mutation testing, and a Lean model
+  with six kernel-checked theorems that the Python core is differentially tested against (the
+  proofs are about the model; Python is tied to it by testing, not proof).
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
   (`recommended`, no `Any`), pytest, Import Linter, typos, tidy, spec-evidence and pip-audit, in
   about four seconds.
 - **An evidence file:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
-  policy files; CI signs it with an artifact attestation on public repositories.
+  policy files; CI signs it with an artifact attestation on public repositories. It does not
+  record the `lean` or `mutants` jobs, which count only as required CI checks.
 - **Agent setup:** `AGENTS.md` (short index), `CLAUDE.md` (imports it), `.claude/settings.json`
-  (permissions plus hooks: lint after every edit, lint, types and tests before stopping; no edits
+  (permissions plus hooks: lint after every edit; lint, types, tests, imports, tidy and
+  spec-evidence before stopping; no edits
   to the gate config) and a `decider-core` skill.
 - **Supply chain:** `uv.lock` with `--locked` everywhere, a 7-day release cooldown, every tool
   pinned, pip-audit over the whole lock.
@@ -72,7 +76,8 @@ approved contracts can merge on that evidence; a change to the contracts goes to
 
 Python can't prove much on its own, so this template gives a strongly checked core inside a tested
 shell and says so; [`docs/deeper-verification.md`](docs/deeper-verification.md) explains where
-proofs come from when you need them (a Rust core via PyO3, or a Lean oracle).
+proofs come from: the Lean oracle this template wires, or a Rust core via PyO3 for a proof about
+shipped code.
 
 ## Not included yet
 

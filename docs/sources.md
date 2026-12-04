@@ -31,7 +31,6 @@ industry figures are self-reported or observational, so treat them as directiona
 
 - **Spec-Harness** (only 35.6% of verified LLM specs adequate): https://arxiv.org/html/2604.00280
 - **CLEVER** (two certificates): https://arxiv.org/html/2505.13938v4
-- **Cedar, verification-guided development** (Lean model + differential testing): https://arxiv.org/pdf/2407.01688 · https://aws.amazon.com/blogs/opensource/lean-into-verified-software-development
 - **Proof-carrying code** (Necula): https://people.eecs.berkeley.edu/~necula/pcc.html
 - **Certificate-Carrying Patch Promotion:** https://neurips.cc/virtual/2026/171439
 - **The Rust sibling** of this template (Kani, Lean model, Aeneas): `pingu1m/rust-template`
@@ -68,7 +67,6 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 - **deal** verifier (experimental, ~1% of code): https://deal.readthedocs.io/basic/verification.html
 - **Hypothesis** (including stateful testing): https://hypothesis.readthedocs.io/
 - **mutmut:** https://mutmut.readthedocs.io/ · **Cosmic Ray:** https://cosmic-ray.readthedocs.io/
-- **Import Linter:** https://import-linter.readthedocs.io/en/stable/contract_types/
 - **Pydantic strict mode** (coercion by default; strict JSON vs Python differ): https://docs.pydantic.dev/latest/concepts/strict_mode/
 - **Typeguard** (`ALL_ITEMS`) and **beartype** (samples one item per level): https://typeguard.readthedocs.io/en/latest/api.html · https://beartype.readthedocs.io/en/latest/math
 - **PyO3 / maturin:** https://pyo3.rs/ · https://www.maturin.rs/
@@ -77,7 +75,8 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
   https://docs.rs/crate/pyo3/0.29.1/source/guide/src/free-threading.md · https://github.com/pyo3/maturin-action
 - **Cedar's verification-guided development** (Lean model, proofs about the model, differential
   random testing of the Rust code; ~185 s for proofs and models per change; daily 6 h fuzzing per
-  target): https://arxiv.org/abs/2407.01688 · https://github.com/cedar-policy/cedar-spec ·
+  target; parser bugs missed because generators emit only valid input):
+  https://arxiv.org/abs/2407.01688 · https://github.com/cedar-policy/cedar-spec ·
   https://aws.amazon.com/blogs/opensource/lean-into-verified-software-development
 
 ## Test quality
@@ -95,8 +94,7 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 - **MockBench** (preprint, Oct 2026): agent mocks are executable but not more faithful. https://arxiv.org/pdf/2610.14629
 - **LLM oracles follow the implementation** (GPT-3.5, 24 Java projects): https://arxiv.org/html/2410.21136v1
 - **Test smells in LLM-written tests** (assertion roulette in 92.8–99%): https://arxiv.org/html/2410.10628v2
-- **CrossHair limitations** and the **hypothesis-crosshair** backend: https://crosshair.readthedocs.io/en/latest/limitations.html
-  · https://github.com/pschanely/hypothesis-crosshair · maintainer notes: https://gist.github.com/Zac-HD/28a81c7fc9c73637eba4b2f675bb3b5a
+- **hypothesis-crosshair** backend (CrossHair's limitations are under Python verification): https://github.com/pschanely/hypothesis-crosshair · maintainer notes: https://gist.github.com/Zac-HD/28a81c7fc9c73637eba4b2f675bb3b5a
 
 ## Python code quality and typing
 
@@ -105,7 +103,7 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 - **Ruff** (explicit `lint.select`, rule groups, defaults): https://docs.astral.sh/ruff/linter/ · https://docs.astral.sh/ruff/settings/
 - **basedpyright** (`recommended` mode, `reportAny`, `reportExplicitAny`): https://docs.basedpyright.com/latest/configuration/config-files/ · https://docs.basedpyright.com/latest/benefits-over-pyright/new-diagnostic-rules
 - **ty 1.0** (vendor-reported speed, not defect-catching): https://astral.sh/blog/ty-1.0 · **Pyrefly:** https://pyrefly.org/en/docs/compare/
-- **Checker comparison** (Any bans, exhaustiveness, unannotated code): https://github.com/DetachHead/basedpyright/blob/main/docs/configuration.md · https://mypy.readthedocs.io/en/stable/error_code_list2.html · https://pyrefly.org/en/docs/migrate/mypy/strict-mode/ · https://docs.astral.sh/ty/reference/typing-faq · https://typing.python.org/en/latest/guides/unreachable.html
+- **Checker comparison** (Any bans, exhaustiveness, unannotated code): https://github.com/DetachHead/basedpyright/blob/main/docs/configuration.md · https://mypy.readthedocs.io/en/stable/error_code_list2.html · https://pyrefly.org/en/docs/migrate/mypy/strict-mode/ · https://docs.astral.sh/ty/reference/typing-faq
 - **Typing-spec conformance** (Pyright 136/139, March 2026): https://pyrefly.org/blog/typing-conformance-comparison/ · **LSP latency:** https://github.com/microsoft/python-lsp-compare/blob/main/latest-results.md
 - **ty's Pydantic support:** https://docs.astral.sh/ty/features/third-party/pydantic/
 - **Legacy ratchet** (per-module strictness): https://mypy.readthedocs.io/en/stable/existing_code.html
@@ -119,8 +117,8 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 - **Agent revert rates and nesting by vendor** (AIDev): https://arxiv.org/pdf/2609.17598
 - **Lint and security feedback loops** (flagged samples to 11–13%): https://arxiv.org/abs/2508.14419
 - **Located findings and feature deletion** (Claude Code, vendor-conflicted): https://arxiv.org/pdf/2611.29162
-- **Context files** (followed, no significant success gain): https://arxiv.org/abs/2602.11988 · **rule sets for Claude Code** (random tied curated; negative constraints): https://arxiv.org/html/2604.11088
-- **Error handling:** PEP 654 (`ExceptionGroup`, `except*`) https://peps.python.org/pep-0654/ · PEP 678 (`add_note`) https://peps.python.org/pep-0678/ · exhaustiveness with `assert_never` https://typing.python.org/en/latest/guides/unreachable.html · mypy `exhaustive-match` (off by default, not in `--strict`) https://github.com/python/mypy/issues/13597 · Ruff BLE001 exemptions https://docs.astral.sh/ruff/rules/blind-except/ · `returns` mypy plugin https://returns.readthedocs.io/en/latest/pages/contrib/mypy_plugins.html and `@safe` https://returns.readthedocs.io/en/0.25.0/pages/result.html
+- **Context files** (followed, no significant success gain): https://arxiv.org/abs/2602.11988 · **rule sets for Claude Code** (rules beat none; no rule set significantly beat another; negative constraints): https://arxiv.org/html/2604.11088
+- **Error handling:** PEP 654 (`ExceptionGroup`, `except*`) https://peps.python.org/pep-0654/ · PEP 678 (`add_note`) https://peps.python.org/pep-0678/ · Ruff BLE001 exemptions https://docs.astral.sh/ruff/rules/blind-except/ · `returns` mypy plugin https://returns.readthedocs.io/en/latest/pages/contrib/mypy_plugins.html and `@safe` https://returns.readthedocs.io/en/0.25.0/pages/result.html
 - **Inaccurate LLM comments** (about one in five): https://arxiv.org/abs/2406.14836
 - **Comment Traps** (commented-out code copied by assistants, FSE 2026): https://arxiv.org/abs/2512.20334
 - **Ousterhout vs Martin on comments:** https://github.com/johnousterhout/aposd-vs-clean-code
@@ -143,7 +141,7 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 - **Exhaustiveness with `assert_never`** (typing council guide): https://typing.python.org/en/latest/guides/unreachable.html
 - **NewType** (static only; arithmetic returns the base type): https://typing.python.org/en/latest/spec/aliases.html · https://docs.python.org/3/library/typing.html#newtype
 - **dataclasses** (frozen is emulated; `replace` calls `__init__`): https://docs.python.org/3/library/dataclasses.html
-- **mypy `exhaustive-match`** (opt-in): https://github.com/python/mypy/blob/master/docs/source/error_code_list2.rst · nested class patterns don't narrow: https://github.com/python/mypy/issues/19081
+- **mypy `exhaustive-match`** (opt-in, not in `--strict`): https://github.com/python/mypy/blob/master/docs/source/error_code_list2.rst · https://github.com/python/mypy/issues/13597 · nested class patterns don't narrow: https://github.com/python/mypy/issues/19081
 - **ty's match narrowing** (no exhaustiveness rule): https://github.com/astral-sh/ruff/pull/19508
 - **PEP 705** (ReadOnly TypedDict), **PEP 767** (ReadOnly attributes, draft), **PEP 800** (disjoint bases, not sealing), **PEP 814** (frozendict, 3.15): https://peps.python.org/pep-0705/ · https://peps.python.org/pep-0767/ · https://peps.python.org/pep-0800/ · https://peps.python.org/pep-0814/
 - **Pydantic conversion table** (lax coercions; what strict JSON still accepts): https://pydantic.dev/docs/validation/latest/concepts/conversion_table/

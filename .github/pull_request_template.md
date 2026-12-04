@@ -5,12 +5,16 @@
 ## Relation to existing behavior (pick one)
 
 - [ ] **equivalence**: refactor only; behavior must not change
+  - Which test or property pins the behavior:
 - [ ] **same contract**: new implementation, unchanged spec; properties, laws and contracts still pass
 - [ ] **bug fix**: unchanged outside the defect; a failing test was added first
 - [ ] **new behavior**: changes `specs/` and `contracts/` (owner review required)
 
 ## Evidence
 
+<!-- These boxes are the author's own claims, not evidence. The CI results are the evidence. -->
+
 - [ ] `uv run python -m tools.gate ci` passes locally
 - [ ] New or changed invariants have a property or law, named in the spec's Evidence column
 - [ ] No gate, property, law or contract was weakened
+- [ ] I reread the diff for removed behavior after the gate turned green

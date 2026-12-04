@@ -59,11 +59,16 @@ REQUIRED_LINES = [
     (".importlinter", "time", "the core must not read the clock"),
     (".importlinter", "os", "the core must not touch the environment or files"),
     (".importlinter", "pydantic", "boundary parsing stays at the edge"),
+    (".importlinter", "importlib", "the core must not load modules by name"),
+    (".importlinter", "builtins", "the core must not call `__import__`"),
     ("pyrightconfig.json", '"typeCheckingMode": "recommended",', "every rule, failing on warnings"),
     ("pyrightconfig.json", '"reportAny": "error",', "no Any expressions"),
     ("pyrightconfig.json", '"reportExplicitAny": "error",', "no Any annotations"),
+    ("pyrightconfig.json", '"reportMatchNotExhaustive": "error",', "every variant is matched"),
+    ("pyrightconfig.json", '"enableTypeIgnoreComments": false', "`# type: ignore` stays inert"),
     ("ruff.toml", '"BLE",', "no blind except"),
     ("ruff.toml", '"S",', "security rules"),
+    ("ruff.toml", "check-typed-exception = true", "swallowed specific errors fail too"),
 ]
 """Lines that must stay, because removing them would quietly switch a guarantee off."""
 

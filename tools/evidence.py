@@ -23,6 +23,10 @@ POLICY_PATHS = [
     "uv.toml",
     "pyproject.toml",
     "tools",
+    "tests/laws.py",
+    "verification",
+    ".claude",
+    ".github",
 ]
 """Human-owned paths whose exact content the evidence records."""
 
