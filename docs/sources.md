@@ -48,6 +48,24 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Typeguard** (`ALL_ITEMS`) and **beartype** (samples one item per level): https://typeguard.readthedocs.io/en/latest/api.html · https://beartype.readthedocs.io/en/latest/math
 - **PyO3 / maturin:** https://pyo3.rs/ · https://www.maturin.rs/
 
+## Test quality
+
+- **mutmut** (stats run and per-function test selection; no diff-against-base mode; pragmas and
+  `do_not_mutate_patterns` for equivalent mutants): https://raw.githubusercontent.com/boxed/mutmut/master/README.rst
+  · changelog (3.4.0 `mutate_only_covered_lines`, 3.5.0 `type_check_command`): https://data.safetycli.com/packages/pypi/mutmut/changelog?page=2
+- **Cosmic Ray `cr-filter-git`** (skips mutations off lines changed against a branch): https://cosmic-ray.readthedocs.io/en/latest/how-tos/filters.html
+- **Hypothesis settings and the built-in `ci` profile:** https://hypothesis.readthedocs.io/en/latest/reference/api.html
+  · replaying failures and `GitHubArtifactDatabase`: https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html
+  · stateful testing: https://hypothesis.readthedocs.io/en/latest/stateful.html
+- **Inozemtseva and Holmes, ICSE 2014:** coverage is not strongly correlated with suite
+  effectiveness once size is controlled (31,000 suites, five Java systems). https://cs.ubc.ca/~rtholmes/papers/icse_2014_inozemtseva.pdf
+- **Hora and Robbes, MSR 2026:** agents add mocks in 36% of test-changing commits against 26%. https://arxiv.org/abs/2602.00409
+- **MockBench** (preprint, Oct 2026): agent mocks are executable but not more faithful. https://arxiv.org/pdf/2610.14629
+- **LLM oracles follow the implementation** (GPT-3.5, 24 Java projects): https://arxiv.org/html/2410.21136v1
+- **Test smells in LLM-written tests** (assertion roulette in 92.8–99%): https://arxiv.org/html/2410.10628v2
+- **CrossHair limitations** and the **hypothesis-crosshair** backend: https://crosshair.readthedocs.io/en/latest/limitations.html
+  · https://github.com/pschanely/hypothesis-crosshair · maintainer notes: https://gist.github.com/Zac-HD/28a81c7fc9c73637eba4b2f675bb3b5a
+
 ## Python code quality and typing
 
 - **PEP 8** and **PEP 257:** https://peps.python.org/pep-0008/ · https://peps.python.org/pep-0257/

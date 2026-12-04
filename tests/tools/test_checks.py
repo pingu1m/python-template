@@ -46,6 +46,45 @@ def test_tidy_accepts(source: str) -> None:
     assert tidy.check_text("example.py", source) == []
 
 
+@pytest.mark.parametrize(
+    ("shown", "source", "problem"),
+    [
+        pytest.param("tests/a.py", "assert True\n", "always true", id="assert True"),
+        pytest.param("tests/a.py", "assert 1, 'x'\n", "always true", id="assert constant"),
+        pytest.param("tests/a.py", "assert x == x\n", "always true", id="same both sides"),
+        pytest.param("tests/a.py", "assert f(y) is f(y)\n", "always true", id="same call"),
+        pytest.param("tests/a.py", "assert (a, b)\n", "always true", id="non-empty tuple"),
+        pytest.param(
+            "tests/core/a.py", "from unittest import mock\n", "mock in a core test", id="mock"
+        ),
+        pytest.param(
+            "tests/core/a.py", "import unittest.mock\n", "mock in a core test", id="import mock"
+        ),
+        pytest.param(
+            "tests/core/a.py", "def test_x(mocker): ...\n", "mock in a core test", id="mocker"
+        ),
+    ],
+)
+def test_tidy_rejects_weak_tests(shown: str, source: str, problem: str) -> None:
+    problems = tidy.check_text(shown, source)
+    assert any(problem in line for line in problems), problems
+
+
+@pytest.mark.parametrize(
+    ("shown", "source"),
+    [
+        pytest.param("tests/a.py", "assert x == y\n", id="two sides"),
+        pytest.param("tests/a.py", "assert not x\n", id="negation"),
+        pytest.param("tests/a.py", "assert x < x + 1\n", id="different expressions"),
+        pytest.param("tests/a.py", "assert False, 'unreachable'\n", id="assert False"),
+        pytest.param("tests/shell/a.py", "from unittest import mock\n", id="mock at the shell"),
+        pytest.param("src/a.py", "assert x == x\n", id="outside tests"),
+    ],
+)
+def test_tidy_accepts_real_checks(shown: str, source: str) -> None:
+    assert tidy.check_text(shown, source) == []
+
+
 def test_the_repository_is_tidy() -> None:
     assert tidy.check(ROOT) == []
 
