@@ -21,7 +21,11 @@ They do no I/O and read no clock or random numbers, so the same input always giv
 [`src/ledger/shell`](../src/ledger/shell) handles storage and other effects. Import Linter fails
 the gate if the core ever imports the shell, Pydantic, or `os`, `sys`, `io`, `pathlib`, `time`,
 `datetime`, `random`, `secrets`, `uuid`, `socket`, `http`, `urllib`, `asyncio`, `threading`,
-`subprocess`, `sqlite3` or `logging` (see [`.importlinter`](../.importlinter)).
+`subprocess`, `sqlite3` or `logging` (see [`.importlinter`](../.importlinter)). It also forbids
+`importlib`, `builtins`, `runpy`, `pkgutil` and `ctypes`, which load code by name, and
+`tests/core/test_purity.py` rejects a bare `__import__`, `exec`, `eval` or `compile` in the core,
+which no import contract can see. [ARCHITECTURE.md](../ARCHITECTURE.md) lists what each check
+catches.
 
 **Why it helps:** an agent's change to the core can be checked by calling the function, with no
 mocks, timing or network to fake. Mistakes stay local.
@@ -35,6 +39,19 @@ that on generated histories.
 **Why it helps:** every change is an auditable fact, and a bug that corrupts state shows up as a
 replay mismatch.
 
+`decide`, `evolve` and an initial state are the *decider* pattern as Jérémie Chassaing defines it.
+He also calls the state "just a projection" that makes decisions easier or faster, and returns no
+events for a command that finds nothing to do (an idempotent command), which is what `decide` does
+for a retried id.
+
+**Read models are folds too.** [`summary.py`](../src/ledger/core/summary.py) projects the same
+log into an `AccountSummary` with a tracking `position`: how many events it has folded. The
+`eventsourcing` library makes a materialised view reliable by processing events in order, storing
+the view's update atomically with a unique tracking record, and resuming from the last one. The
+pure half of that is here: `catch_up` skips what the position says it has seen, so a resumed or
+repeated catch-up equals one pass (`projection-resumes` in the spec). A real shell stores the
+summary and its position in one write.
+
 **Required.** Every domain in a project built from this template is event-sourced, and every spec
 package must include a `replay-matches` invariant (the gate's spec-evidence check fails without one).
 This template is for domains with real business rules, not CRUD; a plain CRUD service should not
@@ -45,8 +62,32 @@ start from it.
 - `Status` is a union of frozen dataclasses: `Unopened`, `Open(balance)` or `Closed`. A balance
   exists only while the account is open, so "a closed account with money" can't be written.
 - Commands, events and errors are unions of frozen dataclasses too.
+- Every variant is `@final`. Python has no sealed classes (no PEP proposes them; PEP 800's
+  `disjoint_base` is about narrowing, not sealing), so a union of final classes is how a closed sum
+  type is written. `@final` also stops a subclass from adding state that no `case` sees.
 - Every `match` over a union must be exhaustive (basedpyright `reportMatchNotExhaustive`), so adding
-  a variant forces every place that handles it to be revisited.
+  a variant forces every place that handles it to be revisited. Write one `case` per variant. A
+  `case _:` hides a new variant from the rule, so use it only where "everything else" is the
+  meaning, as for the impossible status–event pairs in `evolve_status`.
+- Keep each `match` over a union in a function that returns a value, as the core does. Then a
+  missing case is also a "missing return" error, which every checker reports (see the table below).
+- Match on the variant and capture its fields (`case Deposited(_, amount):`). Don't nest class
+  patterns inside it (`case Err(ValueError()):`): mypy doesn't narrow the outer value through them
+  (python/mypy#19081, open).
+
+How the checkers compare, probed on 2026-12-02 (basedpyright 1.40.2 `recommended`; mypy 2.4.1
+`--strict --enable-error-code exhaustive-match`; ty 1.0.0):
+
+| A variant, enum member or literal is missing | basedpyright | mypy | ty |
+|---|---|---|---|
+| in a `match` in a function returning a value | exhaustiveness error | exhaustiveness error | missing return only |
+| in a `match` in a function returning `None` | exhaustiveness error | exhaustiveness error | **not reported** |
+| before `case _: assert_never(x)` or after an `isinstance` chain | error | error | error |
+
+mypy needs the `exhaustive-match` error code turned on; it is off by default. ty has no
+exhaustiveness rule yet, so before moving to it, end any `None`-returning `match` with
+`case _: assert_never(x)`, the one form every checker understands (typing council guide,
+*Unreachable code and exhaustiveness checking*).
 
 **Why it helps:** a whole class of agent bugs becomes a type error rather than something a test
 might miss.
@@ -55,8 +96,18 @@ might miss.
 
 - `Amount` checks its range (`0..=2^64-1`, the Rust template's `u64`) when built, and its
   arithmetic goes through `checked_add` and `checked_sub`, which return `Amount | None`. Going
-  negative or overflowing can't happen silently.
+  negative or overflowing can't happen silently. It also rejects a `bool`: `bool` is a subclass of
+  `int`, so `Amount(True)` would pass the range check and print as `True`.
+- The check lives in `__post_init__`, and `dataclasses.replace` builds its copy through `__init__`,
+  so the check runs again on every update, not only on first construction.
 - `CommandId` is a `NewType`, so the type checker rejects an amount where an id belongs.
+
+**Ids get `NewType`; quantities get a class.** A `NewType` is checked statically only (at runtime
+it returns its argument unchanged) and its arithmetic returns the base type: `Cents(5) - Cents(9)`
+is the `int` `-4`. That is harmless for an id, which has no arithmetic, and wrong for money, which
+needs a range and checked operations. Use integer minor units for a fixed-currency ledger; use
+`Decimal` with an explicit quantum when amounts need sub-unit precision. (The money choice is
+design reasoning, not a research result.)
 
 **Why it helps:** the type checker rejects `balance - amount` on `Amount`s; there is no `__sub__`.
 
@@ -101,7 +152,9 @@ and CrossHair searches them symbolically in CI. Neither is a proof (see
 ## 8. Effects behind protocols, as substitutable interpreters
 
 Storage is the `EventStore` `Protocol` with an in-memory implementation. `handle` only loads,
-decides and appends, and uses an optimistic length check for concurrency. Tests and the simulation
+decides and appends, and uses an optimistic length check for concurrency: the decider pattern's
+"append only if the stream is still at the version I read", with the length as the version. On a
+`Conflict` the caller reloads and decides again. Tests and the simulation
 run the real logic against in-memory and deliberately broken stores.
 
 ## How each technique is enforced
@@ -112,10 +165,10 @@ and before an agent stops (`.claude/hooks/`), and in CI.
 
 | Technique | Enforced by |
 |---|---|
-| 1. Pure core | Import Linter forbids the shell, Pydantic and I/O, clock, randomness, OS and network modules in `ledger.core`; tidy fails if that contract is removed |
+| 1. Pure core | Import Linter forbids the shell, Pydantic, dynamic loaders (`importlib`, `builtins`) and I/O, clock, randomness, OS and network modules in `ledger.core`; `test_purity.py` rejects a bare `__import__`/`exec`/`eval`/`compile`; tidy fails if that contract is removed |
 | 2. Event sourcing | spec-evidence requires a `replay-matches` invariant, backed by a real test, in every spec package |
-| 3. Illegal states unrepresentable | basedpyright `reportMatchNotExhaustive`; frozen dataclasses (a discipline Python doesn't fully enforce); type design is judged when the spec is approved |
-| 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the range check fails loudly; `NewType` ids |
+| 3. Illegal states unrepresentable | basedpyright `reportMatchNotExhaustive`; `@final` variants; frozen dataclasses (a discipline Python doesn't fully enforce); type design is judged when the spec is approved |
+| 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the type and range checks fail loudly, on `replace` too; `NewType` ids |
 | 5. Errors as values | union return types the checker forces callers to narrow; `BLE001`/`E722` ban broad `except`; contract scenarios pin the codes |
 | 6. Total functions | exhaustive `match`; `evolve` tests for impossible events; laws over every status and command kind |
 | 7. Laws as properties | spec-evidence: every invariant names a test or law that exists; Hypothesis in the gate; CrossHair in CI; mutation testing on PRs checks the tests notice breakage |
@@ -137,6 +190,30 @@ Add these when a project needs them.
   both versions on the same generated inputs and compare (`crosshair diffbehavior` does this
   symbolically).
 - **A verified Rust core** via PyO3 for rules that need a proof ([deeper-verification.md](deeper-verification.md)).
+- **Snapshots**, only when a stream gets long. Chassaing calls reloading every event "perfectly
+  reasonable for short streams" (under about 100 events). A snapshot is state at a version, and
+  it goes stale whenever the state's shape changes, so it needs a version and an upcast too.
+- **Upcasting** when an event's shape changes: keep stored events immutable and convert old
+  versions as they are read. The `eventsourcing` library does this with a `class_version` and
+  `upcast_vX_vY` methods, for events and snapshots alike.
+
+## Event-sourcing pitfalls reported from production
+
+The best evidence is a grounded-theory study of 19 event-sourced systems and 25 engineers (Overeem
+et al., *Journal of Systems and Software*, 2021). None of the 19 is written in Python; the
+lessons are about the pattern, not the language. Its five challenges, and where this template
+stands:
+
+| Reported challenge | Here |
+|---|---|
+| Evolving events (12 engineers use upcasters; loading slows as upcasters stack up, and a store of many schemas is harder to analyse; rewriting events in place breaks immutability) | not needed yet; when it is, upcast on read as above and give each upcaster a property test that replays old events |
+| Rebuilding projections is slow (10 engineers) | the read model is a separate fold with its own position, so it can be rebuilt alone; make each projection independent for the same reason |
+| Steep learning curve | the `decider-core` skill and this page |
+| Lack of mature tooling | the core needs none: the store is a `Protocol` |
+| Personal data in an immutable log | out of scope; the study's systems anonymise and rewrite events, or keep personal data in a separate store |
+
+Practitioner reports (opinion, not measurement) add: projections must tolerate the same event
+twice, and snapshots must be regenerated when the aggregate's shape changes.
 
 ## Two things that are not FP techniques but make the FP pay off
 

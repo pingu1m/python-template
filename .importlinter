@@ -1,5 +1,16 @@
 # Import Linter: architecture as executable policy. Human-owned (AGENTS.md no-go zones).
 # `tools/tidy.py` fails if the core-purity contract below is removed.
+#
+# What this can and can't see (checked against import-linter 2.17, see ARCHITECTURE.md):
+# - every `import` statement counts, including ones inside functions, `try` blocks and
+#   `if TYPE_CHECKING:` (Grimp keeps those unless `exclude_type_checking_imports` is set; don't).
+# - `importlib.import_module("os")` and `__import__("os")` load a module without a statement for
+#   `os`. Forbidding `importlib` and `builtins` below catches the first; `tests/core/test_purity.py`
+#   catches the bare builtin.
+# - external packages are one node each (`os`, not `os.path`), and imports made inside them are
+#   never analysed.
+# - a stale `ignore_imports` entry fails the run (`unmatched_ignore_imports_alerting` defaults to
+#   `error`); keep that default.
 [importlinter]
 root_package = ledger
 include_external_packages = True
@@ -20,15 +31,20 @@ source_modules =
 forbidden_modules =
     pydantic
     asyncio
+    builtins
     concurrent
+    ctypes
     datetime
     http
+    importlib
     io
     logging
     multiprocessing
     os
     pathlib
+    pkgutil
     random
+    runpy
     secrets
     shutil
     socket

@@ -19,6 +19,35 @@ Layers and core purity are enforced by Import Linter from `.importlinter`; `tool
 | `errors.py` | Rejections as values, each with a stable `code`; `UnexpectedEvent` for corrupt history |
 | `account.py` | `Status`, `Account`, `decide`, `evolve`, `replay` |
 | `outcome.py` | `describe`: an outcome in the contract scenarios' vocabulary |
+| `summary.py` | `AccountSummary`, `project`, `catch_up`: a read model folded from the log, with its tracking position |
+
+## What the import contracts can and can't see
+
+Checked by planting each import in `ledger.core` and running `lint-imports` (import-linter 2.17,
+grimp 3.20):
+
+| In the core | Caught by |
+|---|---|
+| `import os`, also inside a function, a `try` block or `if TYPE_CHECKING:` | the core-is-pure contract |
+| `import importlib` / `from importlib import import_module` | the core-is-pure contract (`importlib` is forbidden) |
+| `import builtins` | the core-is-pure contract (`builtins` is forbidden) |
+| a bare `__import__("os")`, `exec`, `eval`, `compile` | not the contracts: no import statement exists. `tests/core/test_purity.py` scans the core's syntax tree for them |
+| an allowed third-party package that itself imports `os` | nothing. Import Linter treats each external package as one node and never analyses its imports; keep the core's third-party imports at zero |
+
+`TYPE_CHECKING` imports stay in the graph because `exclude_type_checking_imports` is off (Grimp's
+default). Keep it off: Tach ignores those imports by default and Grimp, when asked to drop them,
+finds the guard by syntax alone. A stale `ignore_imports` entry fails the run, because
+`unmatched_ignore_imports_alerting` defaults to `error`.
+
+**Why Import Linter.** Of the four Python options compared in late 2026, it is the one with
+contracts as reviewed config, a CLI the gate can run, and the contract types this layout needs
+(layers, forbidden, independence, protected, acyclic_siblings, private_modules). Tach is Rust-based
+and says it does not support dynamic string-path imports. pytest-archon and PyTestArch write rules
+as pytest tests instead. The comparison and its sources:
+[docs/sources.md](docs/sources.md#architecture-enforcement).
+
+When a second domain arrives, add an `independence` contract between the domain cores, and
+consider `protected` for a port module that only shell adapters may import.
 
 ## Invariants
 

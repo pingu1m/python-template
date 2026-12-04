@@ -85,3 +85,34 @@ jobs:
       - run: uv sync --locked --group symbolic
       - name: Search the laws for counterexamples (30 s per law)
         run: uv run --group symbolic crosshair check --analysis_kind=asserts --per_condition_timeout=30 --report_all tests/laws.py
+
+  # The Lean reference model (copied from the Rust template): build it, reject any `sorry` or
+  # non-standard axiom, then check the Python core agrees with the compiled model on 60,000
+  # generated commands. A pass ties Python to the proved model by testing, not by proof.
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LEDGER_LEAN_ORACLE: ${{ github.workspace }}/verification/lean-model/.lake/build/bin/ledger-oracle
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan (the Lean toolchain manager), pinned to a release
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the model, proofs and oracle
+        working-directory: verification/lean-model
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee build.log
+          if grep -q "declaration uses 'sorry'" build.log; then echo "a proof uses sorry" >&2; exit 1; fi
+      - name: Check the proofs use only standard axioms
+        working-directory: verification/lean-model
+        run: ../check-axioms.sh AxiomCheck.lean
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Differential test, Python against the Lean model
+        run: uv run pytest tests/core/test_lean_oracle.py -v

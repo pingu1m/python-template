@@ -7,6 +7,7 @@ The shape is the decider pattern:
 
 - `decide` turns the current `Account` and a `Command` into events or a `DomainError`.
 - `evolve` folds one `Event` into the `Account`; `replay` folds a whole history.
+- `project` and `catch_up` fold the same events into a read model, `AccountSummary`.
 
 Replace the ledger with your own domain but keep that shape (the `decider-core` skill in
 `.claude/skills/` scaffolds it).
@@ -49,6 +50,7 @@ from ledger.core.errors import (
 from ledger.core.event import AccountClosed, AccountOpened, Deposited, Event, Withdrew
 from ledger.core.money import MAX_MINOR_UNITS, ZERO, Amount
 from ledger.core.outcome import describe
+from ledger.core.summary import AccountSummary, catch_up, project
 
 __all__ = [
     "MAX_MINOR_UNITS",
@@ -56,6 +58,7 @@ __all__ = [
     "Account",
     "AccountClosed",
     "AccountOpened",
+    "AccountSummary",
     "AlreadyClosed",
     "AlreadyOpen",
     "Amount",
@@ -82,10 +85,12 @@ __all__ = [
     "Withdraw",
     "Withdrew",
     "ZeroAmount",
+    "catch_up",
     "decide",
     "decide_status",
     "describe",
     "evolve",
     "evolve_status",
+    "project",
     "replay",
 ]
