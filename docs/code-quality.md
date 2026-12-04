@@ -36,7 +36,7 @@ you read (Ruff's own advice). Add a group deliberately, one at a time.
 | `N` | PEP 8 naming |
 | `D` (Google convention) | Docstrings on public modules, classes and functions (`D105`/`D107` off: magic methods and `__init__` are covered by the class) |
 | `C90` | McCabe complexity ≤ 10 |
-| `PLR`, `PLE`, `PLW` | Pylint's refactor, error and warning rules: ≤ 5 arguments, ≤ 12 branches, ≤ 6 returns, ≤ 50 statements, magic values |
+| `PLR`, `PLE`, `PLW` | Pylint's refactor, error and warning rules: ≤ 5 arguments, ≤ 5 positional (`PLR0917`), ≤ 12 branches, ≤ 6 returns, ≤ 50 statements, magic values. Only stable rules: the preview ones (`PLR0904` public methods, `PLR0914` locals, `PLR1702` nesting, `PLR6301` no-self-use) stay off until Ruff stabilizes them |
 | `BLE` + `E722` | No blind `except Exception` and no bare `except:` (PEP 8, Google; small models are measurably prone to it) |
 | `S` | Bandit's security checks (`subprocess` with untrusted input, `assert` for validation, weak hashes). `check-typed-exception` is on, so `S110`/`S112` also fail `except ValueError: pass` / `continue` and `except* ...: pass`, not only broad handlers |
 | `UP` | Current syntax for the pinned Python (3.14) |
@@ -53,7 +53,20 @@ you read (Ruff's own advice). Add a group deliberately, one at a time.
 Tests may use `assert`, skip docstrings and use literal numbers (`per-file-ignores`). `tools/` may
 call subprocesses with fixed arguments.
 
-**Size limits are prompts, not evidence.** No source in the research justified a specific number;
+**Size limits are prompts, not evidence.** No threshold here has defect data behind it:
+
+- McCabe's 10 came from experience "in a particular context", in the words of the benchmark study
+  below. Pylint's 5 arguments, 12 branches, 6 returns and 50 statements, SonarQube's cognitive
+  complexity 15 and this template's 800 lines are defaults. (Convention.)
+- The best-known derived thresholds (Alves et al., ICSM 2010: complexity 6/8/14, method size
+  30/44/74 lines, 2/3/4 parameters) are percentiles of 100 Java and C# systems, never checked
+  against defects. (Study, but not of defects or of Python.)
+- On Python fragments labelled by 37 developers, a "Long Method ≥ 67 lines" rule had precision 1.00
+  and recall 0.05: a fixed line count misses most of what people call too long. (Preprint, SBES 2026.)
+- Complexity is not just size: across 17.6M Java methods and 6.3M C functions the R² between
+  cyclomatic complexity and lines is only 0.40-0.44. So capping both length (`PLR0915`) and
+  complexity (`C901`) is defensible, even though neither value is. (Study, JSEP 2015.)
+
 Clippy's maintainers retreated from "cognitive complexity" because it can't be measured well. When
 a limit fires, look: usually the function does two jobs (the ledger's `_decide_open` became three
 functions for that reason). If it truly doesn't, suppress the one line with a reason.
@@ -216,11 +229,12 @@ mechanically by tidy:
 | Smell | Caught by | Gap |
 |---|---|---|
 | Long function, many branches, deep logic | `C901`, `PLR0912`/`0915`/`0911` | Thresholds are conventions |
-| Long parameter list, flag arguments | `PLR0913`, `FBT` | |
+| Long parameter list, flag arguments | `PLR0913`, `PLR0917`, `FBT` | |
+| Data clumps | Review; `PLR0913` hints (its fix is often grouping into a dataclass) | No tool |
 | Large file | tidy (800 lines) | |
 | Primitive obsession | Review; the decider skill's value types | No tool |
 | Magic numbers | `PLR2004` | |
-| Dead code | `F401`/`F841`, mutation testing (`no tests` mutants), the coverage of contracts | No vulture in the gate yet |
+| Dead code | `F401`/`F841`/`ARG`, mutation testing (`no tests` mutants), the coverage of contracts | File-local only; whole-program unused functions and classes: review, or a manual vulture sweep (below) |
 | Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; add pylint `duplicate-code` or jscpd non-blocking if it grows |
 | Swallowed errors | `BLE001`, `E722`, `S110`/`S112` (typed handlers too), `TRY400`, `TRY203` | Log-and-swallow with `logger.exception`, `return None` from a handler, `case _:` on an outcome union: review |
 | Untyped code, `Any` | basedpyright `recommended`, `reportAny`, `reportExplicitAny` | |
@@ -228,6 +242,24 @@ mechanically by tidy:
 | Coerced boundary input | Pydantic strict mode, `extra="forbid"` | Strict JSON still parses strings into `datetime`, `UUID`, `Decimal` |
 | Feature envy across layers | Import Linter | Within a layer: review |
 | Stale or wrong comments | tidy (history, commented-out code), the comment rule | Truth of prose: review |
+
+**The design smells have no tool.** Feature envy within a layer, data clumps, primitive obsession,
+shotgun surgery, divergent change, speculative generality, message chains and middle man have no
+Ruff or Pylint rule. PyExamine (MSR 2025) is the one Python detector that targets design smells,
+but its evaluation is 94 preselected snippets judged by each project's developer, it reports
+recall only, and the claim that it covers these particular smells did not survive verification.
+Review is the check; the decider pattern and value types prevent the commonest ones.
+
+**Tools considered and left out of the gate** (measured 2026-12-02 on this repo and on an
+85,000-line open-source Python project; small samples, not false-positive rates):
+
+| Tool | Cost | What it found | Why it's not in the gate |
+|---|---|---|---|
+| vulture at 60% (its default) | < 1 s | 6 here, 1 real (an unused test strategy); the rest framework-called (Pydantic `model_config`, Hypothesis rules) | Too noisy to block. Fine as an occasional `uvx vulture src tests` sweep |
+| vulture at 90% or 100% | < 1 s | 0 here; elsewhere 7, mostly protocol-required arguments | Covers what `F401`, `F841` and `ARG` already see |
+| Pylint `duplicate-code` (`R0801`) | 2.8 s here, 10 s at 85k lines | 0 here; real copies elsewhere | Needs a new dependency (owner decision) and has no measured precision. Compares only pairs of different files. The first candidate if copies appear: `uvx pylint --disable=all --enable=duplicate-code src tests tools` |
+| jscpd | 24 s at 85k lines | 37 clones elsewhere | Slowest, and needs Node |
+| `ERA001` | 0 | | tidy already rejects commented-out code; Ruff warns that `ERA001` flags code-like prose |
 
 ## Agent smells
 
