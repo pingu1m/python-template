@@ -78,12 +78,38 @@ value = compute()  # noqa: PLR2004 -- the protocol fixes this port
   Pyrefly).
 - Strict everywhere, tests and tools included. A legacy codebase would ratchet towards this
   (Dify's real numbers were 46% coverage); a template starts at 100%.
-- Model data with frozen dataclasses and unions; `NewType` for ids; `ClassVar` for per-class
-  constants; `Final` for module constants. Use `match` with one `case` per variant; the checker
-  fails a missing one.
-- At the edge, parse into these types (Pydantic, strict mode, `extra="forbid"`) instead of passing
-  dicts inward: parse, don't validate.
+- Model data with `@final` frozen, slotted dataclasses joined in unions; `NewType` for ids; a class
+  with checked operations for quantities; `ClassVar` for per-class constants; `Final` for module
+  constants. Use `match` with one `case` per variant; the checker fails a missing one. Why each,
+  and how the checkers compare: [functional-patterns.md](functional-patterns.md) §3 and §4.
+- The core uses the standard library's dataclasses, not attrs, msgspec or Pydantic: they need no
+  dependency, every checker understands them, and `__post_init__` checks re-run on
+  `dataclasses.replace`. msgspec's `Struct(...)` doesn't validate on construction (only on decode),
+  so it can't guard an invariant. attrs earns its place only when many classes need declarative
+  validators. (Opinion, from probes of attrs 26.1 and msgspec 0.23; no independent benchmark
+  survived the research.)
+- At the edge, parse into these types instead of passing dicts or Pydantic models inward: parse,
+  don't validate. The boundary model is `ConfigDict(strict=True, extra="forbid", frozen=True)`
+  with a `Literal`-tagged discriminated union and ranges in the type (`src/ledger/cli.py`).
+- Why strict: lax Pydantic turns `"5"`, `5.0` and `True` into the int `5`/`5`/`1`, and `"yes"`,
+  `"off"` and `1` into booleans (Pydantic's conversion table). Strict mode is not total either:
+  **in JSON mode** it still accepts strings for `datetime`, `date`, `UUID` and `Decimal`, and arrays
+  for `tuple` and `frozenset`, so constrain those further (time zone, quantum).
+  `model_construct` skips validation entirely; never call it on untrusted data.
 - ty (Astral) and Pyrefly are worth shadow-running before switching; speed is not defect-catching.
+  ty 1.0 has no exhaustiveness rule (functional-patterns.md §3).
+
+### Immutability is shallow and static
+
+- `frozen=True` raises on attribute assignment, but `object.__setattr__` bypasses it and a `list`
+  inside a frozen object stays mutable. Fields of core types hold `tuple`, `frozenset` or other
+  frozen values; on 3.14, a map-like field is a tuple of pairs or `types.MappingProxyType`.
+- basedpyright, mypy and ty all reject assignment to a frozen field, reassigning a `Final` name,
+  writing a `ReadOnly` TypedDict key, item assignment on a `tuple` and `frozenset.add`. None of
+  them flags `object.__setattr__` or mutating a list held by a frozen object (probed 2026-12-02).
+- `ReadOnly` (PEP 705) applies to TypedDict keys only and is static-only; use it for boundary
+  shapes, not core invariants. `ReadOnly` attributes on classes (PEP 767) are a draft, and
+  `frozendict` (PEP 814) arrives in 3.15; neither exists on 3.14.
 
 ## Errors
 
@@ -165,7 +191,8 @@ mechanically by tidy:
 | Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; add pylint `duplicate-code` or jscpd non-blocking if it grows |
 | Swallowed errors | `BLE001`, `E722`, `S110`/`S112` (typed handlers too), `TRY400`, `TRY203` | Log-and-swallow with `logger.exception`, `return None` from a handler, `case _:` on an outcome union: review |
 | Untyped code, `Any` | basedpyright `recommended`, `reportAny`, `reportExplicitAny` | |
-| Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow |
+| Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow; `object.__setattr__` is not flagged |
+| Coerced boundary input | Pydantic strict mode, `extra="forbid"` | Strict JSON still parses strings into `datetime`, `UUID`, `Decimal` |
 | Feature envy across layers | Import Linter | Within a layer: review |
 | Stale or wrong comments | tidy (history, commented-out code), the comment rule | Truth of prose: review |
 
@@ -178,7 +205,10 @@ What agents do that humans less often do, and the check for each:
 - **Tautological tests.** A test that recomputes the expected value with the same logic as the code
   can't fail. Expected values come from the spec (the contract scenarios, the transcribed table in
   `tests/laws.py`), from a simpler independent computation, or from hand-worked examples. Mutation
-  testing finds tests that can't fail.
+  testing finds tests that can't fail; `tidy` rejects assertions that are always true. See
+  [test-quality.md](test-quality.md).
+- **Over-mocking.** Agents add mocks more often than people, and their mocks run without being
+  faithful. Core tests may not mock (`tidy`); the shell uses real fakes such as the in-memory store.
 - **Over-abstraction.** Interfaces with one implementation, factories for one product, layers that
   forward calls. Add a `Protocol` when a second implementation exists or a test needs one (the
   store has both).

@@ -5,12 +5,13 @@ must handle it because the type checker sees the union.
 """
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, final
 
 from ledger.core.event import Event
 from ledger.core.money import Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class AlreadyOpen:
     """The account is already open."""
@@ -18,6 +19,7 @@ class AlreadyOpen:
     code: ClassVar[str] = "already-open"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class NotOpen:
     """The account has not been opened yet."""
@@ -25,6 +27,7 @@ class NotOpen:
     code: ClassVar[str] = "not-open"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class AlreadyClosed:
     """The account is closed and accepts no further changes."""
@@ -32,6 +35,7 @@ class AlreadyClosed:
     code: ClassVar[str] = "account-closed"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class ZeroAmount:
     """Deposits and withdrawals must move a non-zero amount."""
@@ -39,6 +43,7 @@ class ZeroAmount:
     code: ClassVar[str] = "zero-amount"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class InsufficientFunds:
     """The withdrawal would take the balance below zero."""
@@ -49,6 +54,7 @@ class InsufficientFunds:
     requested: Amount
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class BalanceOverflow:
     """The deposit would make the balance larger than the largest amount."""
@@ -56,6 +62,7 @@ class BalanceOverflow:
     code: ClassVar[str] = "balance-overflow"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class NonZeroBalance:
     """Only an account with a zero balance can be closed."""
@@ -81,6 +88,7 @@ Add codes; never rename or reuse one.
 """
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class UnexpectedEvent:
     """A stored event cannot follow the state reached so far, so the event log is corrupt.
