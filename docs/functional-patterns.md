@@ -45,8 +45,32 @@ start from it.
 - `Status` is a union of frozen dataclasses: `Unopened`, `Open(balance)` or `Closed`. A balance
   exists only while the account is open, so "a closed account with money" can't be written.
 - Commands, events and errors are unions of frozen dataclasses too.
+- Every variant is `@final`. Python has no sealed classes (no PEP proposes them; PEP 800's
+  `disjoint_base` is about narrowing, not sealing), so a union of final classes is how a closed sum
+  type is written. `@final` also stops a subclass from adding state that no `case` sees.
 - Every `match` over a union must be exhaustive (basedpyright `reportMatchNotExhaustive`), so adding
-  a variant forces every place that handles it to be revisited.
+  a variant forces every place that handles it to be revisited. Write one `case` per variant. A
+  `case _:` hides a new variant from the rule, so use it only where "everything else" is the
+  meaning, as for the impossible status–event pairs in `evolve_status`.
+- Keep each `match` over a union in a function that returns a value, as the core does. Then a
+  missing case is also a "missing return" error, which every checker reports (see the table below).
+- Match on the variant and capture its fields (`case Deposited(_, amount):`). Don't nest class
+  patterns inside it (`case Err(ValueError()):`): mypy doesn't narrow the outer value through them
+  (python/mypy#19081, open).
+
+How the checkers compare, probed on 2026-12-02 (basedpyright 1.40.2 `recommended`; mypy 2.4.1
+`--strict --enable-error-code exhaustive-match`; ty 1.0.0):
+
+| A variant, enum member or literal is missing | basedpyright | mypy | ty |
+|---|---|---|---|
+| in a `match` in a function returning a value | exhaustiveness error | exhaustiveness error | missing return only |
+| in a `match` in a function returning `None` | exhaustiveness error | exhaustiveness error | **not reported** |
+| before `case _: assert_never(x)` or after an `isinstance` chain | error | error | error |
+
+mypy needs the `exhaustive-match` error code turned on; it is off by default. ty has no
+exhaustiveness rule yet, so before moving to it, end any `None`-returning `match` with
+`case _: assert_never(x)`, the one form every checker understands (typing council guide,
+*Unreachable code and exhaustiveness checking*).
 
 **Why it helps:** a whole class of agent bugs becomes a type error rather than something a test
 might miss.
@@ -55,8 +79,18 @@ might miss.
 
 - `Amount` checks its range (`0..=2^64-1`, the Rust template's `u64`) when built, and its
   arithmetic goes through `checked_add` and `checked_sub`, which return `Amount | None`. Going
-  negative or overflowing can't happen silently.
+  negative or overflowing can't happen silently. It also rejects a `bool`: `bool` is a subclass of
+  `int`, so `Amount(True)` would pass the range check and print as `True`.
+- The check lives in `__post_init__`, and `dataclasses.replace` builds its copy through `__init__`,
+  so the check runs again on every update, not only on first construction.
 - `CommandId` is a `NewType`, so the type checker rejects an amount where an id belongs.
+
+**Ids get `NewType`; quantities get a class.** A `NewType` is checked statically only (at runtime
+it returns its argument unchanged) and its arithmetic returns the base type: `Cents(5) - Cents(9)`
+is the `int` `-4`. That is harmless for an id, which has no arithmetic, and wrong for money, which
+needs a range and checked operations. Use integer minor units for a fixed-currency ledger; use
+`Decimal` with an explicit quantum when amounts need sub-unit precision. (The money choice is
+design reasoning, not a research result.)
 
 **Why it helps:** the type checker rejects `balance - amount` on `Amount`s; there is no `__sub__`.
 
@@ -114,8 +148,8 @@ and before an agent stops (`.claude/hooks/`), and in CI.
 |---|---|
 | 1. Pure core | Import Linter forbids the shell, Pydantic and I/O, clock, randomness, OS and network modules in `ledger.core`; tidy fails if that contract is removed |
 | 2. Event sourcing | spec-evidence requires a `replay-matches` invariant, backed by a real test, in every spec package |
-| 3. Illegal states unrepresentable | basedpyright `reportMatchNotExhaustive`; frozen dataclasses (a discipline Python doesn't fully enforce); type design is judged when the spec is approved |
-| 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the range check fails loudly; `NewType` ids |
+| 3. Illegal states unrepresentable | basedpyright `reportMatchNotExhaustive`; `@final` variants; frozen dataclasses (a discipline Python doesn't fully enforce); type design is judged when the spec is approved |
+| 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the type and range checks fail loudly, on `replace` too; `NewType` ids |
 | 5. Errors as values | union return types the checker forces callers to narrow; `BLE001`/`E722` ban broad `except`; contract scenarios pin the codes |
 | 6. Total functions | exhaustive `match`; `evolve` tests for impossible events; laws over every status and command kind |
 | 7. Laws as properties | spec-evidence: every invariant names a test or law that exists; Hypothesis in the gate; CrossHair in CI; mutation testing on PRs checks the tests notice breakage |
