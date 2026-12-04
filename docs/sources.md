@@ -73,6 +73,10 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Ruff** (explicit `lint.select`, rule groups, defaults): https://docs.astral.sh/ruff/linter/ · https://docs.astral.sh/ruff/settings/
 - **basedpyright** (`recommended` mode, `reportAny`, `reportExplicitAny`): https://docs.basedpyright.com/latest/configuration/config-files/ · https://docs.basedpyright.com/latest/benefits-over-pyright/new-diagnostic-rules
 - **ty 1.0** (vendor-reported speed, not defect-catching): https://astral.sh/blog/ty-1.0 · **Pyrefly:** https://pyrefly.org/en/docs/compare/
+- **Checker comparison** (Any bans, exhaustiveness, unannotated code): https://github.com/DetachHead/basedpyright/blob/main/docs/configuration.md · https://mypy.readthedocs.io/en/stable/error_code_list2.html · https://pyrefly.org/en/docs/migrate/mypy/strict-mode/ · https://docs.astral.sh/ty/reference/typing-faq · https://typing.python.org/en/latest/guides/unreachable.html
+- **Typing-spec conformance** (Pyright 136/139, March 2026): https://pyrefly.org/blog/typing-conformance-comparison/ · **LSP latency:** https://github.com/microsoft/python-lsp-compare/blob/main/latest-results.md
+- **ty's Pydantic support:** https://docs.astral.sh/ty/features/third-party/pydantic/
+- **Legacy ratchet** (per-module strictness): https://mypy.readthedocs.io/en/stable/existing_code.html
 - **Dify's type-coverage ratchet** (46% coverage): https://pyrefly.org/blog/dify-pyrefly-coverage-ci
 - **Agent PRs in Python repos** (89% smells, MSR '26): https://arxiv.org/pdf/2601.20109
 - **AI commits at scale** (22.7% of issues survive): https://arxiv.org/abs/2603.28592
