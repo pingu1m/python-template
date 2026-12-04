@@ -83,6 +83,17 @@ industry figures are self-reported or observational, so treat them as directiona
 - **Microsoft Pragmatic Rust Guidelines** (agent chapter: weasel words, tautological tests, end-state docs): https://microsoft.github.io/rust-guidelines/
 - **Scott Wlaschin, Domain Modeling Made Functional;** Alexis King, "Parse, don't validate"; the decider pattern (Jérémie Chassaing).
 
+## Domain modeling and exhaustiveness
+
+- **Exhaustiveness with `assert_never`** (typing council guide): https://typing.python.org/en/latest/guides/unreachable.html
+- **NewType** (static only; arithmetic returns the base type): https://typing.python.org/en/latest/spec/aliases.html · https://docs.python.org/3/library/typing.html#newtype
+- **dataclasses** (frozen is emulated; `replace` calls `__init__`): https://docs.python.org/3/library/dataclasses.html
+- **mypy `exhaustive-match`** (opt-in): https://github.com/python/mypy/blob/master/docs/source/error_code_list2.rst · nested class patterns don't narrow: https://github.com/python/mypy/issues/19081
+- **ty's match narrowing** (no exhaustiveness rule): https://github.com/astral-sh/ruff/pull/19508
+- **PEP 705** (ReadOnly TypedDict), **PEP 767** (ReadOnly attributes, draft), **PEP 800** (disjoint bases, not sealing), **PEP 814** (frozendict, 3.15): https://peps.python.org/pep-0705/ · https://peps.python.org/pep-0767/ · https://peps.python.org/pep-0800/ · https://peps.python.org/pep-0814/
+- **Pydantic conversion table** (lax coercions; what strict JSON still accepts): https://pydantic.dev/docs/validation/latest/concepts/conversion_table/
+- **attrs, why not dataclasses:** https://www.attrs.org/en/stable/why.html
+
 ## CI and supply chain
 
 - **uv** (locking, `exclude-newer`): https://docs.astral.sh/uv/ · **pip-audit:** https://github.com/pypa/pip-audit
