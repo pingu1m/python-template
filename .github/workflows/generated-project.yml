@@ -1,0 +1,63 @@
+name: generated-project
+
+# A project freshly made from this commit with Copier must pass its own gate: the template's gate
+# can't see what Copier leaves out (copier.yml, the .jinja twins) or renders. Not a required check;
+# it runs when the files Copier reads or the gate checks change, and on every push to main.
+on:
+  pull_request:
+    paths:
+      - "copier.yml"
+      - "**/*.jinja"
+      - "docs/**"
+      - "AGENTS.md"
+      - "tools/**"
+      - ".github/workflows/generated-project.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generated-project-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'latest' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # The uv the lockfile was written with, as in ci.yml; uv.toml rejects any other minor version.
+  UV_VERSION: "0.11.6"
+  UV_LOCKED: "1"
+
+jobs:
+  generated-project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Full history: Copier clones the checkout and renders the commit at HEAD.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: template
+          fetch-depth: 0
+          persist-credentials: false
+      # The first commit is the project's main: tidy's append-only check needs `origin/main` in CI.
+      - name: Generate a project from this commit with Copier
+        run: |
+          pipx run --spec copier==9.19.1 copier copy --defaults --vcs-ref HEAD \
+            --data project_name=generated-project --data owner=example-owner \
+            template project
+          cd project
+          git init --quiet
+          git add .
+          git -c user.name=ci -c user.email=ci@example.com commit --quiet -m "Generated project"
+          git update-ref refs/remotes/origin/main HEAD
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: project/uv.lock
+      - name: Install the locked environment
+        working-directory: project
+        run: uv sync --locked
+      - name: The generated project passes its own gate
+        working-directory: project
+        run: uv run python -m tools.gate ci

@@ -130,6 +130,11 @@ service shell (2026-12-05); a ride that renamed the whole package measured 3 min
 and 2 min 31 s on `main` (study, one run each). `verify-main.yml` runs the same jobs once per
 merge, `mutants` over the push included (30-minute ceiling).
 
+`generated-project` (`.github/workflows/generated-project.yml`) is not a required check, with a
+15-minute ceiling, not measured yet: it makes a project from the commit with Copier and runs that
+project's `uv run python -m tools.gate ci`. It runs on pushes to `main` and on PRs that change what
+Copier reads or the gate checks (`copier.yml`, `*.jinja`, `docs/`, `AGENTS.md`, `tools/`).
+
 `mutants` keeps its 15-minute ceiling: a large diff mutates more code, and the measured runs are
 far below 10 minutes.
 

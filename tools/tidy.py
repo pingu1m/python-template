@@ -24,6 +24,10 @@
   and stays editable. A new project replaces the template's example corpus and migration once:
   the owner lists those files in `BOOTSTRAP_ALLOWANCE`, which lets them be deleted, never edited
   (docs/repository-setup.md#starting-a-new-project).
+- In the template (where `copier.yml` exists), the project README Copier writes, `README.md.jinja`,
+  starts with a title from `project_name`, every relative link in it resolves, and it never says
+  "Use this template": GitHub's template button loses template updates. A project has no
+  `copier.yml`, so the check skips there.
 """
 
 import ast
@@ -154,6 +158,21 @@ GROWING_FILE = "expected-state.json"
 BASE_REF = "origin/main"
 """What the append-only check compares against; CI checks out full history, so it exists there."""
 
+COPIER_SETTINGS = "copier.yml"
+"""Copier's settings file: only the template has it, since Copier leaves it out of a project."""
+
+PROJECT_README = "README.md.jinja"
+"""The README Copier writes into a new project in place of this repository's `README.md`."""
+
+PROJECT_README_TITLE = "# {{ project_name }}"
+"""The line the project README starts with, so each project's README carries its own name."""
+
+TEMPLATE_BUTTON = "Use this template"
+"""Wording that sends people to GitHub's template button instead of Copier."""
+
+MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
+"""A Markdown link; the group is its target."""
+
 
 def check(root: Path) -> list[str]:
     """Return every violation found, one line each."""
@@ -172,8 +191,35 @@ def check(root: Path) -> list[str]:
     agents = root / "AGENTS.md"
     if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
         problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
-    problems += check_doc_paths(root) + check_hidden_characters(root)
+    problems += check_doc_paths(root) + check_hidden_characters(root) + check_project_readme(root)
     return problems + check_append_only(root)
+
+
+def check_project_readme(root: Path) -> list[str]:
+    """Return the project README's problems: its title, the template button, missing links."""
+    if not (root / COPIER_SETTINGS).exists():
+        return []
+    path = root / PROJECT_README
+    text = path.read_text() if path.exists() else ""
+    problems: list[str] = []
+    if not text.startswith(PROJECT_README_TITLE):
+        problems.append(f"{PROJECT_README}: must start with `{PROJECT_README_TITLE}`")
+    if TEMPLATE_BUTTON in text:
+        problems.append(
+            f'{PROJECT_README}: says "{TEMPLATE_BUTTON}"; projects are made with Copier'
+        )
+    problems += [
+        f"{PROJECT_README}: links to `{link}`, which does not exist"
+        for link in relative_links(text)
+        if not (root / link).exists()
+    ]
+    return problems
+
+
+def relative_links(text: str) -> list[str]:
+    """The target of every Markdown link that is a repository path, without its `#anchor`."""
+    targets = (found.group(1).split("#")[0] for found in MARKDOWN_LINK.finditer(text))
+    return [target for target in targets if target and ":" not in target and target[0] != "/"]
 
 
 def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:

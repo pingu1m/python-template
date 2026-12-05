@@ -499,3 +499,77 @@ def test_mutants_scope_includes_uncommitted_work_and_skips_pure_moves(tmp_path: 
         Path("src/pkg/edited.py"),
         Path("src/pkg/new.py"),
     ]
+
+
+def test_tidy_checks_the_project_readme_only_in_the_template(tmp_path: Path) -> None:
+    _ = (tmp_path / "copier.yml").write_text("owner:\n  type: str\n")
+    _ = (tmp_path / "LICENSE").write_text("licence\n")
+    readme = tmp_path / tidy.PROJECT_README
+    missing = tidy.check_project_readme(tmp_path)
+    _ = readme.write_text("# {{ project_name }}\n\n[a](LICENSE#top) [b](https://e.com) [c](#x)\n")
+    clean = tidy.check_project_readme(tmp_path)
+    _ = readme.write_text("# Template\n\nUse this template. See [gone](docs/gone.md).\n")
+    problems = tidy.check_project_readme(tmp_path)
+    (tmp_path / "copier.yml").unlink()
+    assert missing == [f"{tidy.PROJECT_README}: must start with `{tidy.PROJECT_README_TITLE}`"]
+    assert clean == []
+    assert problems == [
+        *missing,
+        f'{tidy.PROJECT_README}: says "{tidy.TEMPLATE_BUTTON}"; projects are made with Copier',
+        f"{tidy.PROJECT_README}: links to `docs/gone.md`, which does not exist",
+    ]
+    assert tidy.check_project_readme(tmp_path) == []
+
+
+def test_project_readme_links_are_read_without_anchors_or_urls() -> None:
+    text = "[a](docs/x.md#y) [b](https://e.com) [c](#here) [d](AGENTS.md) [e](/abs) [f](mailto:a)"
+    assert tidy.relative_links(text) == ["docs/x.md", "AGENTS.md"]
+
+
+def _spec(root: Path, name: str, status: str, *folders: str) -> None:
+    """Write `specs/<name>.md` with the given status and create the given folders."""
+    (root / "specs").mkdir(exist_ok=True)
+    _ = (root / "specs" / f"{name}.md").write_text(f"- **Status:** {status}\n")
+    for folder in folders:
+        (root / folder).mkdir(parents=True, exist_ok=True)
+
+
+def test_replay_check_reads_the_histories_of_every_spec_that_is_not_a_draft(
+    tmp_path: Path,
+) -> None:
+    _spec(tmp_path, "kept", "approved", "contracts/events/kept/v2", "contracts/events/kept/v1")
+    _spec(tmp_path, "planned", "draft", "contracts/planned", "contracts/events/planned/v1")
+    (tmp_path / "contracts" / "kept").mkdir()
+    for name in ("b.scenario", "a.scenario", "notes.md"):
+        _ = (tmp_path / "contracts" / "kept" / name).write_text("")
+    _ = (tmp_path / "contracts" / "planned" / "a.scenario").write_text("")
+    _ = (tmp_path / "specs" / "_template.md").write_text("- **Status:** approved\n")
+    _ = (tmp_path / "contracts" / "events" / "kept" / "README.md").write_text("prose\n")
+    assert gate.replay_check_paths(tmp_path) == (
+        [
+            "contracts/kept/a.scenario",
+            "contracts/kept/b.scenario",
+            "contracts/events/kept/v1",
+            "contracts/events/kept/v2",
+        ],
+        [],
+    )
+
+
+@pytest.mark.parametrize("folder", ["contracts", "contracts/lost"])
+def test_replay_check_fails_an_approved_spec_without_scenarios(tmp_path: Path, folder: str) -> None:
+    _spec(tmp_path, "lost", "approved", folder)
+    paths, problems = gate.replay_check_paths(tmp_path)
+    assert paths == []
+    assert problems == [
+        "specs/lost.md is not a draft, so `contracts/lost/` must hold its scenarios"
+    ]
+    assert gate.replay_check(tmp_path) == problems
+
+
+def test_replay_check_with_only_drafts_has_nothing_to_check_and_fails(tmp_path: Path) -> None:
+    _spec(tmp_path, "planned", "draft", "contracts/planned")
+    _ = (tmp_path / "contracts" / "planned" / "a.scenario").write_text("")
+    assert gate.replay_check(tmp_path) == [
+        "no spec outside draft, so there is nothing to replay-check"
+    ]

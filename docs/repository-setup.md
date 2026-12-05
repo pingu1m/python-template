@@ -4,12 +4,28 @@ The settings below live in GitHub and in your accounts, not in files, so the tem
 them. Do them when you create a project. Until branch protection is on, the human-ownership layer is
 advisory.
 
+**A private repository on a free GitHub plan enforces none of the server-side rules below.**
+Rulesets, branch protection, required checks, required code-owner review, the merge queue and a
+protected `verified` branch all answer `HTTP 403 Upgrade to GitHub Pro or make this repository
+public` there (seen on a test project made from the Rust sibling template). On such a repository
+anyone with write access can merge a red PR, and `gh pr merge` needs no `--admin`; CODEOWNERS is
+advisory. What still works: CI runs and reports, the agent's local permissions and hooks
+(`.claude/`), and `verify-main`, which refuses to move `verified` past a red commit, so a deploy
+that reads `verified` stays safe even when `main` goes red. The real options:
+
+| Option | What you get |
+|---|---|
+| Make the repository public | Every rule below, free |
+| A paid plan (GitHub Pro for a personal account, Team or Enterprise for an organization) | Every rule below on a private repository |
+| Stay private and free | CI results are advisory: a bot or merge controller holds the only merge credential and merges only green PRs ([trusted-merge.md](trusted-merge.md#private-repositories-on-a-free-plan)); people agree not to merge red; `verify-main` is the alarm after merge |
+
 ## Checklist for a new project
 
 1. **Create from the template with Copier**, not GitHub's template button, so the project can
    receive template updates. The one command, and why it uses the SSH URL and `--vcs-ref HEAD`,
    is in [template-sync.md](template-sync.md#creating-a-project). It asks for `project_name` and
-   `owner` and fills in the `CODEOWNERS` lines and the project README.
+   `owner` (no default: the template's author is never a project's owner) and fills in the
+   `CODEOWNERS` lines and the project README.
 2. **Set ownership:** `name` and `description` in `pyproject.toml`, and the owner in `specs/`.
 3. **Replace the ledger** with your domain: follow [Starting a new project](#starting-a-new-project)
    below.
@@ -27,8 +43,8 @@ advisory.
      (opinion; [ci-budget.md](ci-budget.md#merge-queue-and-revert-recommendations) has the
      arithmetic): build concurrency 10–20, merge group size 5–10, status-check timeout a little
      above the slowest required job's p95. Shrink groups when group failures rise.
-   - **Plan note:** on a free personal account, rulesets and branch protection only work on
-     **public** repositories. A private repository needs GitHub Pro, Team or an organization plan.
+   - **Plan note:** a private repository on a free plan refuses all of this; see the options at
+     the top of this page.
 5. **Give agents their own identity:** a GitHub App or bot account for agent commits and PRs, with
    no admin rights and no merge rights. If agents push as the owner, "requires code-owner review"
    can't be enforced, because nobody can approve their own PR.
@@ -106,7 +122,9 @@ example spec (renamed to `specs/<package>.md`) and its scenarios until step 3: t
 check against them. No two specs may cite the same test, so the new spec names its own.
 
 **3. The implementation PR:** replace the example domain, write the evidence the spec names, and
-set the spec to `approved`; from then on spec-evidence is strict. Delete the example spec and
+set the spec to `approved`; from then on spec-evidence is strict, and the gate's `replay-check`
+runs the scenarios in `contracts/<domain>/` (it fails when an approved spec has none) and every
+version folder in `contracts/events/<domain>/`. Delete the example spec and
 scenarios with the example code. Replace each item below, or
 delete it; keep the shape. When you delete an example file, tidy lists every doc that still names
 it: that list is the docs to update.
@@ -116,7 +134,7 @@ it: that list is the docs to update.
 | The domain code | `src/<package>/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
 | The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency; `tests/core/test_purity.py` keeps scanning your core |
 | The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own `0001` |
-| The event corpus | `contracts/events/<package>/` | Delete the example corpus files (the rename put them in the allowance) and add your own, with a new `expected-state.json` |
+| The event corpus | `contracts/events/<package>/` | Delete the example corpus files (the rename put them in the allowance) and add your own in a new folder, with its own `expected-state.json`: your domain's name, or `v2` if the domain kept the package name, because a listed path may be deleted but never written again. Point `tests/shell/test_corpus.py` and `tests/test_replay_check.py` at it; the gate's `replay-check` finds every version folder itself |
 | The API contract | `contracts/api/<package>.openapi.json` | Regenerate it with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` |
 | The rejection codes | the code table in `docs/operations.md` | One row per error code; `tests/tools/test_error_codes.py` fails when the table and the core disagree |
 | Telemetry and SLOs | instrument names in `src/<package>/shell/telemetry.py` and its tests, `ops/slo.yaml` | Keep the names and the SLO metrics in step |

@@ -6,7 +6,7 @@ _templates_suffix: ".jinja"
 _answers_file: .copier-answers.yml
 # `README.md` and `.github/CODEOWNERS` have a `.jinja` twin: Copier writes the rendered twin and
 # skips the plain file. Never list them here, or the project gets neither. A test keeps CODEOWNERS
-# in step with its twin and checks the project README (tests/tools/test_template_files.py).
+# in step with its twin (tests/tools/test_template_files.py); tidy checks the project README.
 _exclude:
   - copier.yml
   - .git
@@ -16,7 +16,9 @@ project_name:
   help: The project's name, used as the README title
   default: python-template
 
+# No default: pressing Enter must not make the template's author the owner of a new project.
 owner:
   type: str
   help: The GitHub user or team that owns the project, without the leading @
-  default: pingu1m
+  validator: >-
+    {% if not owner or owner.startswith('@') or ' ' in owner %}Give a GitHub user or team, without the @{% endif %}

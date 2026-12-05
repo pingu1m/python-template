@@ -1,6 +1,8 @@
 # Template sync
 
-**Status:** built: `copier.yml` makes this repository a Copier template. **Needs the owner:** tagged
+**Status:** built: `copier.yml` makes this repository a Copier template, and the
+`generated-project` CI job (`.github/workflows/generated-project.yml`) generates a project from each
+change to the files Copier reads and runs that project's own gate. **Needs the owner:** tagged
 releases (`v0.1.0` first); until a tag exists, create projects from `HEAD` (below) and
 `copier update` has no release to move to.
 
@@ -49,8 +51,8 @@ uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/py
   releases don't accept `uvx copier==9.19.1`.
 
 Then commit the generated project as the first commit on `main`, with `.copier-answers.yml`; never
-edit that file by hand (official: Copier docs). The next step is the rename and the bootstrap
-PR in [repository-setup.md](repository-setup.md#starting-a-new-project).
+edit that file by hand (official: Copier docs). The project passes its own gate untouched: the
+`generated-project` job checks exactly that. The next step is the rename and the bootstrap PR in [repository-setup.md](repository-setup.md#starting-a-new-project).
 
 ## The monthly update
 
