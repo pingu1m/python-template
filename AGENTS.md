@@ -164,6 +164,8 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
   `.python-version`.
 - Merging PRs and changing repository settings (`gh pr merge`, `gh repo edit` are denied).
 - Never weaken a gate, a property, a law or a contract to make a change pass.
+- Never edit shipped code, a reference rule or an assumption just to make a proof pass; say in the
+  PR which inputs now behave differently.
 
 ## Git
 

@@ -1,0 +1,16 @@
+# Trusted base
+
+Every result here is reported as "proved (or checked) X about Y, trusting Z". This table fills in X,
+Y and Z for each Lean check in this directory, and says what each one leaves out. It is owned with
+the rest of `verification/` (CODEOWNERS): a row changes only when the check it describes changes.
+
+| Check | What it establishes | About what | What it trusts | What it does not cover |
+|---|---|---|---|---|
+| Theorems, `LedgerModel/Proofs.lean` | Proved, for every input: `withdraw_conserves`, `deposit_conserves`, `accepted_events_apply`, `balance_stays_in_range`, `closed_is_final`, `applied_command_is_no_op` | The Lean model (`LedgerModel/Model.lean`), not the Python code | Lean's kernel; the axioms `propext`, `Classical.choice`, `Quot.sound` (`check-axioms.sh`); the theorem statements, which a human reads against `specs/ledger.md`; the model's transcription of the contract table | Which commands must be accepted and which error code a rejection carries (no theorem states them; see `spec-mutants.sh`); applied-id bookkeeping beyond the no-op rule (`Account.evolve` has no theorem); amounts as unbounded `Nat` capped by `maxAmount`, not `Amount`'s own range check; one account and one writer, so no concurrency; the shell, the event store, Postgres, HTTP and serialization |
+| Witnesses, `LedgerModel/Witnesses.lean` | Checked: each theorem with hypotheses has one concrete input that satisfies all of them, so no theorem is vacuous | The Lean model | Lean's kernel and its evaluation of `rfl` and `decide` | Anything beyond the one input per theorem |
+| Spec mutation, `spec-mutants.sh` | Checked: four deliberately wrong models each break at least one theorem | The theorem statements in `Proofs.lean` | The mutants chosen by hand; `lake build` | Wrong models nobody wrote a mutant for; the two survivors listed in the script |
+| Scenario check, `test_the_lean_model_passes_every_ledger_scenario` | Tested: the compiled model gives every expected outcome in `contracts/ledger/*.scenario` | The compiled oracle (`Main.lean` over the model) | Lean's compiler and runtime; `parse_scenario` in `src/ledger/shell/recorded.py` and `render` in the test, which spell commands; the oracle's `parseLine` and `describe`, which spell outcomes | Inputs the scenario files don't contain |
+| Differential test, `test_python_core_agrees_with_the_lean_model` | Tested: the Python core and the compiled model give the same outcome on 60,000 generated commands (2,000 fresh accounts of 30) | The shipped Python core: `decide`, `evolve` and `describe` in `src/ledger/core` | Everything the scenario check trusts; the generator in `tests/core/test_lean_oracle.py` (its seed, id range and amounts); `describe`, which reduces a rejection to its code | Inputs the generator never makes (amounts above `MAX_MINOR_UNITS`, malformed text: `tests/test_cli.py` covers that boundary); the fields a rejection carries besides its code; the shell, the store, Postgres, HTTP, serialization and concurrency (the simulation in `tests/shell/test_simulation.py` covers concurrency) |
+
+The CrossHair laws in `tests/laws.py` are symbolic search, not proof; their trusted base and limits
+are in `docs/deeper-verification.md`. Nothing here is a proof about Python.

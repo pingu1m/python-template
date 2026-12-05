@@ -33,6 +33,12 @@ industry figures are self-reported or observational, so treat them as directiona
 - **CLEVER** (two certificates): https://arxiv.org/html/2505.13938v4
 - **Proof-carrying code** (Necula): https://people.eecs.berkeley.edu/~necula/pcc.html
 - **Certificate-Carrying Patch Promotion:** https://neurips.cc/virtual/2026/171439
+- **Why don't we write definitive formal proofs of bug-free code?** (Fabio Akita, 2026-10-24: the
+  spec is the hard part, proofs hold for a model, proof size and brittleness, reward hacking, which
+  incidents proofs would not have stopped): https://akitaonrails.com/en/2026/10/24/why-dont-we-write-definitive-formal-proofs-of-bug-free-code/
+- **LLMs are making formal software verification feasible at a much larger scale** (Anthropic,
+  2026-10-22: fuzz and round-trip tests turned into theorem statements; patches penalised against
+  reward hacking): https://www.anthropic.com/research/formal-verification
 - **The Rust sibling** of this template (Kani, Lean model, Aeneas): `pingu1m/rust-template`
 
 ## Architecture enforcement
