@@ -42,17 +42,46 @@ evidence (public repositories); verify with `gh attestation verify` before anyth
 pushes to no registry: there is no deploy target yet. GitHub attestations alone are SLSA Build L2;
 L3 needs a reusable workflow (official; cite SLSA v1.2, the current version).
 
+Build and run it locally (the in-memory store unless you pass a database URL; `docker buildx
+build` avoids the legacy-builder notice where buildx is installed):
+
+```bash
+docker build -t my-service .
+docker run --rm -p 8000:8000 my-service                    # in-memory store
+docker run --rm -p 8000:8000 -e LEDGER_DATABASE_URL=postgresql://user:password@host:5432/db my-service
+curl -s localhost:8000/accounts/account-1
+```
+
 ## The watermark: "last fully verified"
 
 - `.github/workflows/verify-main.yml` runs on every push to `main`: the whole of `ci.yml` (gate,
-  `lean`, `crosshair`, `store-integration`, `package` and the evidence bundle, called as a reusable
-  workflow) plus `mutants` over the source files the push changed (the whole package on the first
-  push).
+  `lean`, `crosshair`, `store-integration`, `package`, `mutants` over the source files the push
+  changed, and the evidence bundle, called as a reusable workflow). The bundle records that
+  `mutants` result, so the evidence for `main` shows the mutation run that gated `verified`.
 - When every one of them succeeds, its last job fast-forwards the `verified` branch to that commit
   through the GitHub API (`force: false`, so it can only move forward). On a failure it doesn't
   move, descendants can't deploy, and the revert-first rule applies
   ([delivery-metrics.md](delivery-metrics.md#roll-back-first)). Protect `verified` so only that
   workflow can move it ([repository-setup.md](repository-setup.md)).
+- A push with no earlier commit (a new project's first push) has nothing to diff, so its
+  `mutants` run tests no file; the template's own CI tested that code.
+
+### A new project's first merges
+
+`verified` doesn't exist until the first green `verify-main` run creates it. In a project made
+with Copier the expected path is:
+
+1. The first push of the generated project: `verify-main` runs the template's code, which passes,
+   and creates `verified` at that commit.
+2. The rename PR (`tools/rename_package.py`): mutation testing re-tests the renamed files against
+   the Postgres service; they pass as they did in the template, so `verified` moves.
+3. The spec PR, with the spec at `Status: draft`: its missing evidence is pending, not failing,
+   so `verified` moves.
+4. The implementation PR: the spec turns `approved` with all its evidence, so `verified` moves.
+
+If a merge in that sequence fails `verify-main`, `verified` stays at the last green commit, as for
+any merge: fix forward with the next PR or revert. Never move `verified` by hand.
+
 - Not built: `deploy.yml` on `workflow_run` of `verify-main` with `conclusion == success`, checking
   out the `verified` SHA, verifying the attestation, and deploying through a GitHub environment
   `production` restricted to `verified`, with prevent-self-review on (official: GitHub

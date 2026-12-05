@@ -31,7 +31,7 @@ body:
     id: area
     attributes:
       label: Where (files, module, spec id)
-      description: e.g. src/ledger/core/account.py, specs/ledger.md#invariants-and-the-evidence-for-each
+      description: e.g. src/<package>/core/<module>.py, specs/<domain>.md#invariants-and-the-evidence-for-each
     validations:
       required: true
   - type: textarea

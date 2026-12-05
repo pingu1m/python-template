@@ -73,9 +73,9 @@ Rule of thumb: use the decider when the history or the invariants matter, and a 
 
 ## Invariants
 
-The approved invariants live in [`specs/ledger.md`](specs/ledger.md). Each one names the evidence
-that checks it: a property, a law (Hypothesis in the gate, CrossHair in CI), the concurrency
-simulation or a contract scenario.
+The approved invariants live in the domain's spec package in [`specs/`](specs/README.md). Each one
+names the evidence that checks it: a property, a law (Hypothesis in the gate, CrossHair in CI), the
+concurrency simulation or a contract scenario.
 
 ## Why this shape
 

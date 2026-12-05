@@ -15,6 +15,7 @@
 Local runs and CI share the one list in `GATES`, so they can't drift apart.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -156,6 +157,10 @@ def run_all(*, stop_at_first_failure: bool) -> list[GateResult]:
     return results
 
 
+TEST_DATABASE_VARIABLE = "TEST_DATABASE_URL"
+"""The database the store tests use (`tests/postgres.py`; a test keeps the two names equal)."""
+
+
 def changed_sources(base: str, root: Path = ROOT) -> list[Path]:
     """The Python files under src/ that differ from the merge base with `base`.
 
@@ -185,6 +190,9 @@ def mutants(base: str) -> list[str]:
         say("mutants: no source file changed")
         return []
     say(f"mutants: {' '.join(patterns)}")
+    if not os.environ.get(TEST_DATABASE_VARIABLE):
+        say(f"mutants: {TEST_DATABASE_VARIABLE} is unset; code only database tests reach shows")
+        say("  `no tests` (CI's mutants job sets it; docs/persistence.md#migrations)")
     mutmut = str(BIN / "mutmut")
     _ = subprocess.run([mutmut, "run", *patterns], cwd=ROOT, check=True)
     results = subprocess.run(

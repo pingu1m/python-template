@@ -7,9 +7,9 @@ advisory.
 ## Checklist for a new project
 
 1. **Create from the template with Copier**, not GitHub's template button, so the project can
-   receive template updates: `uvx copier==9.19.1 copy gh:pingu1m/python-template my-project`
-   ([template-sync.md](template-sync.md)). It asks for `project_name` and `owner` and fills in the
-   `CODEOWNERS` and README name lines.
+   receive template updates. The one command, and why it uses the SSH URL and `--vcs-ref HEAD`,
+   is in [template-sync.md](template-sync.md#creating-a-project). It asks for `project_name` and
+   `owner` and fills in the `CODEOWNERS` lines and the project README.
 2. **Set ownership:** `name` and `description` in `pyproject.toml`, and the owner in `specs/`.
 3. **Replace the ledger** with your domain: follow [Starting a new project](#starting-a-new-project)
    below.
@@ -54,28 +54,83 @@ advisory.
 11. **Create the issue labels** the change-request form and triage use (a label that doesn't exist
     is not added): `needs-triage`, `needs-clarification`, `relation:equivalence`,
     `relation:same-contract`, `relation:bug-fix`, `relation:new-behavior`, `lane-d`, `dependencies`.
+    In one command (works on a free private repository):
+
+    ```bash
+    for label in needs-triage needs-clarification relation:equivalence relation:same-contract \
+      relation:bug-fix relation:new-behavior lane-d dependencies; do gh label create "$label" --force; done
+    ```
 12. **Agent spend limits:** a per-member or per-bot spend limit and cost export
     ([agent-cost.md](agent-cost.md#guardrails)).
 13. **Protect the `verified` branch** with a ruleset: block force pushes and deletion, and allow
     updates only from GitHub Actions, so only `verify-main.yml` moves it. Deploys read `verified`,
     never `main` ([release.md](release.md#the-watermark-last-fully-verified)).
 
+**A solo project:** GitHub refuses `gh pr review --approve` on your own PR, so with one person
+nobody can record an approval and "require review from code owners" can't be on. Until a second
+person or an agent identity (step 5) exists, the owner's merge of a spec PR is the approval; say so
+in the PR. Steps 4, 9, 10 and 13 also need a public repository or a paid plan; on a free private
+one they wait.
+
 ## Starting a new project
 
-Everything below encodes the example ledger. Replace each item or delete it; keep the shape.
+Everything below encodes the example ledger. Do it as three PRs, in this order; each is green on
+its own, so `verified` moves after each merge ([release.md](release.md#a-new-projects-first-merges)).
+
+**1. Rename the package** (one PR, before anything else):
+
+```bash
+uv run python -m tools.rename_package booking   # your package name: lowercase, a Python identifier
+uv lock                                         # owner-approved; confirms the renamed lock entry
+uv run ruff format .                            # a longer name can push an import line over the limit
+uv run python -m tools.gate ci
+```
+
+The tool replaces the package name in all three spellings (`ledger`, `Ledger`, `LEDGER`) in every
+tracked file and moves every path that contains it: the package, tests, workflows, CODEOWNERS,
+`.claude/settings.json`, the Dockerfile, environment variables, telemetry names, the spec, the
+scenarios, the API contract, the event corpus, the Lean model and the docs. It leaves the
+migrations alone (append-only; they don't name the package) and lists the old corpus paths in
+`append-only-bootstrap.txt` under `.github/`, the owner's allowance that lets tidy accept their deletion
+(below). It refuses to run on a dirty working tree and prints any file that still names the old
+package. The test-database variables (`TEST_DATABASE_URL`, `TEST_DATABASE_REQUIRED`) and the CI
+Postgres user carry no package name, so nothing there needs renaming. Mutation testing skips
+files that were only moved and re-tests the ones whose text changed; with the database set, as in
+CI's `mutants` job, the template's code has no surviving mutant.
+
+**2. The spec PR:** write `specs/<domain>.md` from `specs/_template.md` with `**Status:** draft`
+and your scenarios in `contracts/<domain>/`. A draft's evidence that doesn't exist yet is reported
+as pending, so this PR is green before the implementation exists
+([spec-governance.md](spec-governance.md#the-spec-package)). Delete the example spec and scenarios
+in the same PR.
+
+**3. The implementation PR:** replace the example domain, write the evidence the spec names, and
+set the spec to `approved`; from then on spec-evidence is strict. Replace each item below, or
+delete it; keep the shape. When you delete an example file, tidy lists every doc that still names
+it: that list is the docs to update.
 
 | What | Where | What to do |
 |---|---|---|
-| The domain code | `src/ledger/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
-| The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency |
-| The store schema, corpus and API contract | `migrations/`, `contracts/events/ledger/`, `contracts/api/ledger.openapi.json` | Replace the ledger's migration and corpus with your own in the first commit, before anything is on `main` (after that, tidy keeps them append-only); regenerate the contract with `uv run python -m ledger.http.openapi --write contracts/api/ledger.openapi.json` |
-| The spec | `specs/ledger.md` | Write `specs/<domain>.md` with an owner, a version and an invariant table |
-| The contract scenarios | `contracts/ledger/basic.scenario`, run by `tests/core/test_contracts.py` | Write your own scenarios; they are shared with sibling repos only if the domain is |
+| The domain code | `src/<package>/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
+| The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency; `tests/core/test_purity.py` keeps scanning your core |
+| The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own `0001` |
+| The event corpus | `contracts/events/<package>/` | Delete the example corpus files (they are in the allowance after the rename) and add your own, with their `expected-state.json` |
+| The API contract | `contracts/api/<package>.openapi.json` | Regenerate it with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` |
+| The rejection codes | the code table in `docs/operations.md` | One row per error code; `tests/tools/test_error_codes.py` fails when the table and the core disagree |
+| Telemetry and SLOs | instrument names in `src/<package>/shell/telemetry.py` and its tests, `ops/slo.yaml` | Keep the names and the SLO metrics in step |
 | The Lean model and oracle | `verification/lean-model/`, `tests/core/test_lean_oracle.py`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below) |
-| The package name | `pyproject.toml` (`name`, `[project.scripts]`, `source_paths` under `[tool.mutmut]`), `ruff.toml` (`known-first-party`), `.importlinter` (`root_package` and module names), the `ledger.core` line in `REQUIRED_LINES` in `tools/tidy.py`, the codemap in `ARCHITECTURE.md` | Rename together in one PR |
 | The `replay-matches` requirement | `REQUIRED_INVARIANT` in `tools/spec_evidence.py` | Keep it if your domain is event-sourced (the template requires it); give every spec a `replay-matches` row naming your replay property |
-| The skill eval | `evals/decider-core/tasks.json` | Rewrite the three tasks for your domain |
-| The owner | `.github/CODEOWNERS` and the spec header | Replace `@pingu1m` everywhere |
+| The skill eval | `evals/decider-core/tasks.json`, `tests/tools/test_skill_eval.py`, `.claude/skills/decider-core/SKILL.md` | Rewrite the three tasks, the test's example diff and the skill's worked example for your domain |
+| The issue form | `.github/ISSUE_TEMPLATE/change-request.yml` | Its `area` example uses placeholders; add your domain's paths if you like |
+| The owner | `.github/CODEOWNERS` (Copier fills it in) and the spec header | Use the same owner in both |
+
+**Replacing the example corpus and migration once.** Tidy keeps `migrations/` and the corpus
+files append-only against `origin/main`, and Copier puts the template's on `main` in the first
+commit. So the owner lists the example paths to delete in `append-only-bootstrap.txt` under
+`.github/` (one path per line, a trailing `/` covers a folder; the rename writes the corpus entries). Tidy
+then accepts deleting a listed path, never editing one, and fails as soon as a listed path exists
+again, so the allowance can't cover the project's own files later. It lives under `.github/`, so
+CODEOWNERS routes it to the owner. Delete the file once the bootstrap PRs are merged.
 
 **If you don't keep the Lean model:** delete `verification/`, `tests/core/test_lean_oracle.py`,
 the `lean` job in `.github/workflows/ci.yml` and `lean` in the `evidence` job's `needs` and

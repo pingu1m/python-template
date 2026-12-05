@@ -27,8 +27,9 @@ It is a small, working project (an event-sourced example ledger) that already ha
   proofs are about the model; Python is tied to it by testing, not proof).
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
   (`recommended`, no `Any`), pytest, Import Linter, typos, tidy (including invisible characters),
-  spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit, in about five
-  seconds. CI adds a gitleaks secret scan.
+  spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit, in under ten
+  seconds (about 7.5 s on an M-series laptop, pip-audit's network call included). CI adds a
+  gitleaks secret scan.
 - **Evidence files:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
   policy files. CI's last job bundles that file with the result of every other job (`lean`,
@@ -70,20 +71,25 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
 
 ## Use it for a new project
 
-1. Create it with Copier, so later template changes can still be merged in
-   ([docs/template-sync.md](docs/template-sync.md)):
-   `uvx copier==9.19.1 copy gh:pingu1m/python-template my-project`.
-2. Set `name` in `pyproject.toml` and the owner in `specs/` (Copier fills in `.github/CODEOWNERS`
-   and the README title).
-3. Replace the ledger with your domain, keeping the shape: pure `decide`/`evolve` in `core`,
-   effects in `shell`, a spec in `specs/`, scenarios in `contracts/`, properties and laws for each
-   invariant. The `decider-core` skill walks through it.
-4. Rename the package if you like; [`docs/repository-setup.md`](docs/repository-setup.md) lists the
-   files that name it.
-5. Configure GitHub as described there: branch protection with the `gate` and `lean` checks,
-   code-owner review, the merge queue, and a separate identity for agents. Its
+1. Create it with Copier, so later template changes can still be merged in:
+
+   ```bash
+   uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/python-template.git my-project
+   ```
+
+   [docs/template-sync.md](docs/template-sync.md#creating-a-project) says why the SSH URL and
+   `--vcs-ref HEAD` (no release is tagged yet). Copier fills in `.github/CODEOWNERS` and writes a
+   short project README.
+2. Rename the package in one command, `uv run python -m tools.rename_package <name>`, then replace
+   the ledger with your domain in a spec PR (spec at `Status: draft`) and an implementation PR,
+   keeping the shape: pure `decide`/`evolve` in `core`, effects in `shell`, a spec in `specs/`,
+   scenarios in `contracts/`, properties and laws for each invariant. The `decider-core` skill
+   walks through it, and the
    [starting-a-new-project checklist](docs/repository-setup.md#starting-a-new-project) lists every
-   file that encodes the ledger.
+   step and file.
+3. Configure GitHub as described in [docs/repository-setup.md](docs/repository-setup.md): branch
+   protection with the `gate` and `lean` checks, code-owner review, the merge queue, and a
+   separate identity for agents.
 
 ## Commands
 

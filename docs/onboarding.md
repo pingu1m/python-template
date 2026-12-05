@@ -13,13 +13,13 @@ and read the evidence when something looks wrong.
 |---|---|---|
 | uv 0.11.x | Python 3.14, every dev tool and the lockfile; `uv.toml` rejects other minor versions | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | git and the GitHub CLI (`gh`) | Branches, PRs, CI status | Your package manager |
-| elan (optional) | Builds the Lean model in `verification/lean-model/` when you change a rule | The pinned installer in the `lean` job of `.github/workflows/ci.yml`; [verification/README.md](../verification/README.md) has the build commands |
+| elan (needed to change a rule) | Builds the Lean model in `verification/lean-model/`; every rule change updates it. `uv sync` doesn't install it | The pinned installer in the `lean` job of `.github/workflows/ci.yml`; [verification/README.md](../verification/README.md) has the build commands |
 
 Then, in a clone:
 
 ```bash
 uv sync --locked                       # Python 3.14 and every pinned tool, from uv.lock
-uv run python -m tools.gate ci         # every gate, about five seconds
+uv run python -m tools.gate ci         # every gate, under ten seconds
 ```
 
 ## 2. Run the gate
@@ -50,6 +50,10 @@ routes it to you, and everything else in it is checked by machines. Review it li
    check is green.
 5. Approve only the meaning. The code is approved by the required checks.
 
+On a one-person repository GitHub won't let you approve your own PR (`gh pr review --approve`
+fails), so your merge is the approval; say so in the PR
+([repository-setup.md](repository-setup.md#checklist-for-a-new-project)).
+
 [spec-governance.md](spec-governance.md) explains why the spec is the weak point and what a good
 spec row looks like.
 
@@ -73,7 +77,7 @@ artifact attestations on public repositories.
 | Field | What to check |
 |---|---|
 | `gate_evidence` | The SHA-256, commit and result of `evidence.json`; the commit must equal `change.commit` |
-| `jobs` | Each CI job's result: `success`, `failure`, `cancelled` or `skipped` (`mutants` runs on pull requests only) |
+| `jobs` | Each CI job's result: `success`, `failure`, `cancelled` or `skipped` (`mutants` runs on pull requests and pushes to `main`, not in the merge queue) |
 | `problems`, `result` | Why the bundle fails, if it does; `gate` and `lean` must be `success` |
 
 What neither file proves: the oracle tests skip inside the `gate` job (the `lean` job runs them),

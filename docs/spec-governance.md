@@ -21,9 +21,22 @@ correct proof of a weakened spec proves nothing useful. So:
 ## From request to PR
 
 Requests arrive through the change-request issue form
-(`.github/ISSUE_TEMPLATE/change-request.yml`; blank issues are off). It asks for the relation, the
-expected behavior as EARS lines (`WHEN <trigger> THE SYSTEM SHALL <response>`), the current
-behavior or exact error, the area and the acceptance criteria. Why those fields: underspecified
+(`.github/ISSUE_TEMPLATE/change-request.yml`; blank issues are off). `gh issue create` can't fill
+an issue form, so from the command line pass the form's labels as `###` headings in the body:
+
+```bash
+gh issue create --label needs-triage --title "[change] Late cancellation keeps a fee" --body '### Relation to existing behavior
+new behavior (needs a spec change, owner approval)
+### Expected behavior
+WHEN a booking is cancelled less than 24 hours before it starts THE SYSTEM SHALL keep the fee
+### Where (files, module, spec id)
+src/<package>/core, specs/<domain>.md
+### Acceptance criteria
+a contract scenario with a late cancel'
+```
+
+The form asks for the relation, the expected behavior as EARS lines
+(`WHEN <trigger> THE SYSTEM SHALL <response>`), the current behavior or exact error, the area and the acceptance criteria. Why those fields: underspecified
 issues cut agent success from 43.8% to 23.7%, and asking clarifying questions brought it from
 22.4% back to 36.8% against a 41.6% fully-specified ceiling (study, preprint). Localization and
 expected behavior help agents; long reports and prose repro steps don't (study, preprint).
@@ -41,7 +54,9 @@ does not change meaning" needs no RFC; official):
 | new behavior | **yes, a separate spec PR merged first** | yes | spec owner (CODEOWNERS) |
 
 A spec PR changes `specs/` and `contracts/` only; the implementation lands in later PRs against the
-merged spec. Plans follow [plans/README.md](../plans/README.md). Design decisions that change
+merged spec. The spec PR sets the spec's `**Status:** draft`, so the tests it names that don't
+exist yet are pending rather than failing ([below](#the-spec-package)), and the implementation PR
+sets it to `approved` once that evidence exists. Plans follow [plans/README.md](../plans/README.md). Design decisions that change
 structure, a dependency, an interface or a gate become ADRs (`docs/adr/0000-template.md`; the
 triggers are in `AGENTS.md`). ADRs are cheap but nearly evidence-free on outcomes: about 63% of
 5,800 open-source ADRs were created already "accepted", and links to quality were small (study).
@@ -61,6 +76,20 @@ with the evidence that checks it; examples and counterexamples; assumptions. `co
 executable examples. spec-evidence fails if an invariant names evidence that doesn't
 exist, or if the `replay-matches` invariant is missing
 (`uv run python -m tools.gate spec-evidence`).
+
+**Draft and approved.** The status line decides how strict the check is:
+
+| `**Status:**` | Evidence that doesn't exist yet | Everything else |
+|---|---|---|
+| `draft` | reported as `pending (draft spec): ...`; the gate passes | strict: each row names evidence, `replay-matches` exists, names are unambiguous |
+| `approved`, anything else, or none | fails the gate | strict |
+
+So the lifecycle is: the spec PR merges the spec as `draft` (green, with its pending list in the
+gate log); the implementation PR writes the tests and sets `approved`, which makes the check
+strict again. A spec can't be approved with evidence that doesn't exist, because that PR fails.
+Two more rules keep the evidence honest whatever the status: a cited name must be defined once in
+`src/` or `tests/`, and no two specs may cite the same name, so a new spec can't pass on another
+domain's tests.
 
 Keep specs small. Write invariants only for rules that would actually hurt if broken; a handful per
 domain is right, dozens is a burden.

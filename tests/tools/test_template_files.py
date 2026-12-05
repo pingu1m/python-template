@@ -2,7 +2,9 @@
 
 The template repository keeps both: the plain file is what GitHub and the gate read here, the twin
 is what Copier writes into a new project (Copier skips a file whose `.jinja` sibling exists).
-Editing one without the other fails this test.
+Editing one without the other fails this test. `README.md.jinja` is the exception: it is the new
+project's own short README, not a copy of this repository's pitch, so it is checked on its own:
+it renders, its links resolve, and it names no example-domain file a project will delete.
 """
 
 import re
@@ -10,11 +12,16 @@ from pathlib import Path
 
 import pytest
 
+from tools import rename_package, tidy
+
 ROOT = Path(__file__).resolve().parents[2]
 """The repository root."""
 
-TWINS = ("README.md", ".github/CODEOWNERS")
-"""The plain files that have a `.jinja` twin."""
+TWINS = (".github/CODEOWNERS",)
+"""The plain files whose `.jinja` twin renders to them with the default answers."""
+
+PROJECT_README = "README.md.jinja"
+"""The README Copier writes into a new project in place of this repository's `README.md`."""
 
 pytestmark = pytest.mark.skipif(
     not (ROOT / "copier.yml").exists(), reason="a project made from the template has no twins"
@@ -52,7 +59,7 @@ def test_the_twin_renders_to_the_plain_file(plain: str) -> None:
     assert render(twin, answers) == (ROOT / plain).read_text()
 
 
-@pytest.mark.parametrize("plain", TWINS)
+@pytest.mark.parametrize("plain", [*TWINS, "README.md"])
 def test_copier_does_not_exclude_the_rendered_twin(plain: str) -> None:
     assert f"  - {plain}\n" not in (ROOT / "copier.yml").read_text()
 
@@ -61,3 +68,20 @@ def test_render_substitutes_only_names() -> None:
     assert render("# {{ project_name }}\n", {"project_name": "x"}) == "# x\n"
     with pytest.raises(AssertionError):
         _ = render("{% if a %}", {})
+
+
+def test_the_project_readme_renders_with_working_links() -> None:
+    answers = default_answers((ROOT / "copier.yml").read_text())
+    readme = render((ROOT / PROJECT_README).read_text(), answers)
+    links = [found.group(1) for found in re.finditer(r"\]\(([^)#:]+)(?:#[^)]*)?\)", readme)]
+    assert links
+    assert [link for link in links if not (ROOT / link).exists()] == []
+
+
+def test_the_project_readme_names_no_example_file() -> None:
+    readme = (ROOT / PROJECT_README).read_text()
+    paths = tidy.doc_paths(readme)
+    assert [path for path in paths if rename_package.CURRENT_NAME in path.lower()] == []
+    repository_paths = [path for path in paths if (ROOT / path.split("/")[0]).is_dir()]
+    assert repository_paths
+    assert [path for path in repository_paths if not (ROOT / path).exists()] == []

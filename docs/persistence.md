@@ -72,9 +72,11 @@ A frozen set of old events every version must still read: `contracts/events/ledg
 one stream per file, in the format the sibling templates share, plus one `expected-state.json`.
 Tests: every corpus file upcasts and the replayed state and summary equal the expected ones
 (`tests/shell/test_corpus.py`); `upcast(encode(e)) == e` as a property
-(`tests/core/test_upcast.py`); and a tidy check that fails if an existing corpus file is modified or
-deleted (`git diff --diff-filter=MD` against the merge base with `origin/main`;
-`expected-state.json` may only gain keys). `replay-check` also runs on the corpus in the gate.
+(`tests/core/test_upcast.py`); and a tidy check that fails if an existing corpus file (any `.json`
+under `contracts/events/`) is modified or deleted (`git diff --diff-filter=MD` against the merge
+base with `origin/main`; `expected-state.json` may only gain keys). The corpus README is prose and
+stays editable. A new project deletes the template's example corpus once, through the owner's
+bootstrap allowance ([repository-setup.md](repository-setup.md#starting-a-new-project)). `replay-check` also runs on the corpus in the gate.
 Spec: an `old-events-replay` invariant naming those tests is for the owner to add.
 
 ## Projections
@@ -106,6 +108,13 @@ projection rebuilds alone: truncate its tables and reset its checkpoint, then ca
   transaction maps to `Conflict`, and the projection never skips an out-of-order commit. The
   concurrency simulation runs against both stores. The gate skips the PostgreSQL tests (a skip is
   not a pass); the job is not a required check yet ([ci-budget.md](ci-budget.md)).
+- The tests read `TEST_DATABASE_URL`. `store-integration` also sets `TEST_DATABASE_REQUIRED`, so
+  there a missing URL fails every database test instead of skipping it, and the run fails if no
+  test reached the database: a green job means the store tests ran. Neither name contains the
+  package name, so a rename can't put the job and the tests out of step. Mutation testing without
+  the database reports the code only database tests reach as `no tests`; CI's `mutants` job sets
+  the URL. Locally:
+  `TEST_DATABASE_URL=postgresql://user:password@localhost:5432/db uv run pytest`.
 
 ## Backup and restore
 

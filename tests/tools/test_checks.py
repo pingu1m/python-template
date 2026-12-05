@@ -432,6 +432,10 @@ def test_a_required_database_run_fails_instead_of_skipping() -> None:
     assert postgres.required_run_problem({}, 0) is None
 
 
+def test_the_gate_and_the_fixtures_name_the_same_database_variable() -> None:
+    assert gate.TEST_DATABASE_VARIABLE == postgres.DATABASE_URL_VARIABLE
+
+
 def test_store_integration_requires_the_database_and_mutants_does_not() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
     store = workflow.split("\n  store-integration:\n")[1].split("\n  package:\n")[0]
