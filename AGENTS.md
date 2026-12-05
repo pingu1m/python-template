@@ -34,7 +34,9 @@ or contradict `specs/`, ask at most five targeted questions in the issue, label 
 | bug fix | no if the code is wrong; if the spec is wrong it is new behavior | no; a failing test first | machine evidence |
 | new behavior | **yes, a separate spec PR merged first** | yes | spec owner (CODEOWNERS) |
 
-A spec PR changes `specs/` and `contracts/` only; never edit a spec and the core in the same PR.
+A spec PR changes `specs/` and `contracts/` only, with the spec at `Status: draft` (evidence not written
+yet is pending, not failing); the implementation PR adds the evidence and sets `approved`. Never
+edit a spec and the core in the same PR.
 Propose an ADR (`docs/adr/0000-template.md`, status `proposed`) when a change alters structure
 (layers, packages, the core/shell split), a non-functional choice (security, availability, a
 performance budget), a dependency or toolchain, an interface (a published API, event schema or
@@ -55,8 +57,8 @@ uv run lint-imports                       # architecture contracts
 | change `src/ledger/core` | `uv run pytest tests/core`; CrossHair searches the laws in CI (local: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py`) |
 | change a ledger rule | it's a spec change: update `specs/`, `contracts/` and `verification/lean-model` (all owner-approved) first |
 | change `src/ledger/shell` | `uv run pytest tests/shell` (includes the concurrency simulation) |
-| finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants main` (CI runs it on PRs) |
-| change `src/ledger/shell/pg_store.py` or `migrations/` | `LEDGER_TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` (the `store-integration` job runs it on Postgres) |
+| finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants main` (uncommitted changes count; CI runs it on PRs) |
+| change `src/ledger/shell/pg_store.py` or `migrations/` | `TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` (the `store-integration` job runs it on Postgres and fails if the database tests skip) |
 | change `src/ledger/http` | `uv run python -m ledger.http.openapi --write contracts/api/ledger.openapi.json` (owner-approved), then the gate |
 | change an event or its encoding | add an upcast and a corpus file in `contracts/events/`; never edit an old one |
 | add a module | keep it in a layer of `.importlinter` and add it to the codemap in `ARCHITECTURE.md` |
@@ -81,8 +83,9 @@ Every PR says which one it is (the PR template asks):
   `reportExplicitAny`: no `Any`, written or inferred. Exhaustive `match` is required.
 - Architecture: `.importlinter`. `ledger.core` imports nothing from the shell, the CLI, Pydantic,
   or any I/O, clock, randomness, OS or network module; layers go cli, http and replay-check → shell → core.
-- Spec evidence: every invariant row in `specs/*.md` names a test, law or contract that exists, and
-  every spec has `replay-matches`.
+- Spec evidence: every invariant row in `specs/*.md` names a test, law or contract that exists
+  (pending only while the spec is `draft`), defined once and cited by one spec; every spec has
+  `replay-matches`.
 - Tidy (`tools/tidy.py`): files ≤ 800 lines; suppressions give a reason; to-dos name an issue; no
   commented-out code; no change-history comments; module constants have a docstring; the guard
   config stays; `tools/` uses the standard library only; no assertion that is always true; no

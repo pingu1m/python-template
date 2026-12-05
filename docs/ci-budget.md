@@ -99,7 +99,7 @@ self-reported):
 |---|---|---|
 | Fast pre-merge gate | Selected checks; slow, heavy and flaky tests move off the blocking path | `pull_request`: `gate`, `lean`, `mutants` (changed files only); `crosshair` never blocks |
 | Merge queue | The gate again, on the PR plus every PR ahead of it | `merge_group`: `gate`, `lean`, `crosshair` |
-| Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: `verify-main.yml` runs all of `ci.yml` plus `mutants` on the push, then fast-forwards `verified` ([release.md](release.md#the-watermark-last-fully-verified)) |
+| Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: `verify-main.yml` runs all of `ci.yml`, `mutants` on the push included, then fast-forwards `verified` ([release.md](release.md#the-watermark-last-fully-verified)) |
 
 `ci.yml` cancels a superseded run on a PR branch; `verify-main.yml` never cancels: every merge gets
 its own post-merge run, so a failure points at one merge and bisection has a finished run on each
@@ -118,7 +118,7 @@ runs (2026-12-04, wall time per job, setup included):
 |---|---|---|---|
 | `gate` | yes | 10 | 24–33 s, median 26 s |
 | `lean` | yes | 10 | 34–50 s |
-| `mutants` | once PRs are flowing ([setup](repository-setup.md)) | 15 | 11–37 s (pull requests only) |
+| `mutants` | once PRs are flowing ([setup](repository-setup.md)) | 15 on a PR, 30 on a push to `main` | 11–37 s (pull requests and pushes to `main`) |
 | `crosshair` | no (`continue-on-error`) | 10 | 11–19 s |
 | `store-integration` | no (its result is in the evidence bundle) | 10 | 32–34 s (Postgres service, squawk, the whole suite) |
 | `package` | no (its result is in the evidence bundle) | 15 | 35–37 s (image build, provenance, SBOM, OCI archive) |
@@ -126,8 +126,9 @@ runs (2026-12-04, wall time per job, setup included):
 
 The new rows, and `mutants` at 1 min 34 s to 2 min 33 s when a PR touches most of the package
 (1,049 mutants against a Postgres service), are from the three CI runs of the PR that added the
-service shell (2026-12-05). `verify-main.yml` runs the same jobs once per merge, plus `mutants` on
-the push (30-minute ceiling).
+service shell (2026-12-05); a ride that renamed the whole package measured 3 min 17 s on its PR
+and 2 min 31 s on `main` (study, one run each). `verify-main.yml` runs the same jobs once per
+merge, `mutants` over the push included (30-minute ceiling).
 
 `mutants` keeps its 15-minute ceiling: a large diff mutates more code, and the measured runs are
 far below 10 minutes.

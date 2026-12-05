@@ -1,7 +1,8 @@
 # Template sync
 
 **Status:** built: `copier.yml` makes this repository a Copier template. **Needs the owner:** tagged
-releases (`v0.1.0` first); until a tag exists, `copier update` has no release to move to.
+releases (`v0.1.0` first); until a tag exists, create projects from `HEAD` (below) and
+`copier update` has no release to move to.
 
 GitHub's "Use this template" button gives a project one squashed commit with unrelated history, so
 it can never merge later template changes (official: GitHub docs). Copier records the template
@@ -22,17 +23,34 @@ so this repository stays a runnable, gated project. Two questions:
 Each `.jinja` twin renders, with the defaults, to the plain file next to it;
 `tests/tools/test_template_files.py` fails when the two drift. Copier writes the rendered twin in
 place of the plain file and leaves out `copier.yml`, so in a project made from the template that
-test skips itself and the twins don't exist. `specs/`, the package name and the
-crate-style names are not templated: rename them by hand when you start
+test skips itself and the twins don't exist. The project README is its own short page, not a copy
+of this repository's README (`tests/tools/test_template_files.py` checks it renders and names no
+example file). `specs/`, the package name and the names made from it (environment variables,
+telemetry, the Lean model) are not templated, so the template stays a runnable project: rename
+them in one command, `uv run python -m tools.rename_package <name>`, when you start
 ([repository-setup.md](repository-setup.md#starting-a-new-project)).
 
 ## Creating a project
 
 ```bash
-uvx copier==9.19.1 copy --vcs-ref v0.1.0 gh:pingu1m/python-template my-project
+uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/python-template.git my-project
 ```
 
-Commit the generated `.copier-answers.yml`; never edit it by hand (official: Copier docs).
+- **The SSH URL, not `gh:pingu1m/python-template`.** Copier expands `gh:` to an HTTPS URL, which
+  fails for a private repository unless git has stored HTTPS credentials (`could not read
+  Username`). The SSH URL uses your SSH key, like `git clone` does.
+- **`--vcs-ref HEAD` until the owner tags a release.** No tag exists yet, so `--vcs-ref v0.1.0`
+  fails; `HEAD` is the default branch's latest commit (without the flag Copier also falls back to
+  it while there is no tag). Once `v0.1.0` exists, use `--vcs-ref v0.1.0`, or drop the flag to get
+  the latest tag, so the project records a release `copier update` can move from.
+- **Generate from the URL, never from a local clone.** `.copier-answers.yml` records the source
+  as `_src_path`; a local path there means `copier update` can't find the template later.
+- `uvx --from 'copier==9.19.1' copier` runs the pinned Copier on any uv version; older uv
+  releases don't accept `uvx copier==9.19.1`.
+
+Then commit the generated project as the first commit on `main`, with `.copier-answers.yml`; never
+edit that file by hand (official: Copier docs). The next step is the rename and the bootstrap
+PR in [repository-setup.md](repository-setup.md#starting-a-new-project).
 
 ## The monthly update
 
@@ -40,9 +58,9 @@ Run this in each project once a month, by hand or from a scheduled workflow (not
 template has no scheduled jobs):
 
 ```bash
-uvx copier==9.19.1 check-update        # exit code says whether a newer template tag exists
+uvx --from 'copier==9.19.1' copier check-update   # exit code: is there a newer template tag?
 git switch -c template-update
-uvx copier==9.19.1 update --defaults --conflict rej
+uvx --from 'copier==9.19.1' copier update --defaults --conflict rej
 git status                              # resolve every *.rej file, then delete it
 uv run python -m tools.gate ci
 ```

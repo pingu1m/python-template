@@ -38,7 +38,7 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 |---|---|---|
 | Every edit (Claude Code hook) | `ruff format`, `ruff check` | well under a second |
 | Agent tries to stop (hook) | Ruff, basedpyright, all tests, Import Linter, tidy, spec-evidence | about 4 s |
-| End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | about 5 s |
+| End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | under 10 s |
 | Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `lean` (model, proofs, witnesses, axioms, spec mutants, scenarios and differential test against the model), `mutants` (PRs, changed files), `crosshair` (non-blocking), then `evidence` (bundles every job's result) | under a minute each |
 | Merge | CODEOWNERS review on protected paths; required checks; merge queue | human |
 | After merge (build it, see [trusted-merge.md](trusted-merge.md)) | random audits, deep verification queue, runtime monitors | async |

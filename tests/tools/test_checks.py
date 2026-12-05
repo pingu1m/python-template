@@ -1,10 +1,13 @@
 """The gate's own checks: each rule fires on a bad example and stays quiet on a good one."""
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from tests import postgres
 from tools import gate, spec_evidence, tidy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -318,3 +321,181 @@ def test_append_only_without_a_base_fails_only_in_ci(
         "append-only: no merge base with `no-such-branch`"
     ]
     assert tidy.check_append_only(tmp_path / "migrations", "main") == []
+
+
+def test_append_only_leaves_a_corpus_readme_editable(tmp_path: Path) -> None:
+    root = _repo_with_history(tmp_path)
+    _ = (root / "contracts" / "events" / "README.md").write_text("how the corpus works\n")
+    _git(root, "add", "--all")
+    _git(root, "commit", "--quiet", "--message", "readme")
+    _git(root, "branch", "base")
+    _ = (root / "contracts" / "events" / "README.md").write_text("rewritten\n")
+    assert tidy.check_append_only(root, "base") == []
+    assert tidy.is_append_only("migrations/README.md")
+
+
+def _allow(root: Path, *entries: str) -> None:
+    allowance = root / tidy.BOOTSTRAP_ALLOWANCE
+    allowance.parent.mkdir(parents=True, exist_ok=True)
+    _ = allowance.write_text("# owner-approved\n" + "".join(f"{entry}\n" for entry in entries))
+
+
+def test_the_bootstrap_allowance_lets_listed_example_files_be_deleted(tmp_path: Path) -> None:
+    root = _repo_with_history(tmp_path)
+    (root / "migrations" / "0001.sql").unlink()
+    for path in (root / "contracts" / "events" / "v1").iterdir():
+        path.unlink()
+    _allow(
+        root,
+        "migrations/0001.sql",
+        "contracts/events/v1/0001.json",
+        "contracts/events/v1/expected-state.json",
+    )
+    assert tidy.check_append_only(root, "main") == []
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        pytest.param("edit", "append-only", id="an edit stays refused"),
+        pytest.param("unlisted", "append-only", id="an unlisted deletion stays refused"),
+        pytest.param("folder", "append-only", id="a folder entry covers nothing"),
+    ],
+)
+def test_the_bootstrap_allowance_covers_only_deleted_listed_paths(
+    tmp_path: Path, change: str, problem: str
+) -> None:
+    root = _repo_with_history(tmp_path)
+    _allow(root, "migrations/0001.sql")
+    match change:
+        case "edit":
+            _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE c ();\n")
+        case "unlisted":
+            (root / "migrations" / "0001.sql").unlink()
+            (root / "contracts" / "events" / "v1" / "0001.json").unlink()
+        case _:
+            _allow(root, "migrations/0001.sql", "contracts/events/v1/")
+            (root / "contracts" / "events" / "v1" / "0001.json").unlink()
+    problems = tidy.check_append_only(root, "main")
+    assert any(problem in line for line in problems), problems
+
+
+def _draft(rows: str) -> str:
+    return "- **Status:** draft\n\n" + SPEC_HEADER + rows
+
+
+def test_a_draft_spec_reports_evidence_not_written_yet_as_pending(tmp_path: Path) -> None:
+    root = _scratch_repo(tmp_path, REPLAY_ROW)
+    rows = REPLAY_ROW + "| `x` | rule | `test_later` and `contracts/later.scenario` |\n"
+    _ = (root / "specs" / "a.md").write_text(_draft(rows))
+    found = spec_evidence.review(root)
+    assert found.problems == []
+    assert len(found.pending) == 2
+    assert all("does not exist" in line for line in found.pending)
+
+
+@pytest.mark.parametrize(
+    ("status", "rows", "problem"),
+    [
+        pytest.param("approved", "| `x` | r | `test_later` |\n", "`test_later`", id="approved"),
+        pytest.param("", "| `x` | r | `test_later` |\n", "`test_later`", id="no status"),
+        pytest.param("draft", "| `x` | r | none |\n", "names no evidence", id="draft, none"),
+    ],
+)
+def test_spec_evidence_stays_strict_outside_draft_pending(
+    tmp_path: Path, status: str, rows: str, problem: str
+) -> None:
+    root = _scratch_repo(tmp_path, REPLAY_ROW)
+    header = f"- **Status:** {status}\n\n" if status else ""
+    _ = (root / "specs" / "a.md").write_text(header + SPEC_HEADER + REPLAY_ROW + rows)
+    problems = spec_evidence.check(root)
+    assert any(problem in line for line in problems), problems
+
+
+def test_a_new_spec_cannot_pass_on_another_specs_evidence(tmp_path: Path) -> None:
+    root = _scratch_repo(tmp_path, REPLAY_ROW)
+    _ = (root / "specs" / "b.md").write_text(SPEC_HEADER + REPLAY_ROW)
+    assert spec_evidence.check(root) == [
+        "`test_replay` is cited by specs/a.md, specs/b.md; each spec needs its own evidence"
+    ]
+
+
+def test_evidence_defined_twice_is_ambiguous(tmp_path: Path) -> None:
+    root = _scratch_repo(tmp_path, REPLAY_ROW)
+    _ = (root / "tests" / "test_b.py").write_text("def test_replay() -> None: ...\n")
+    problems = spec_evidence.check(root)
+    assert any("defined 2 times" in line for line in problems), problems
+
+
+def test_a_required_database_run_fails_instead_of_skipping() -> None:
+    required = {postgres.REQUIRED_VARIABLE: "1"}
+    url = {postgres.DATABASE_URL_VARIABLE: "postgresql://localhost/test"}
+    assert postgres.missing_url_problem(required) is not None
+    assert postgres.missing_url_problem({**required, **url}) is None
+    assert postgres.missing_url_problem({}) is None
+    assert postgres.required_run_problem(required, 0) is not None
+    assert postgres.required_run_problem(required, 1) is None
+    assert postgres.required_run_problem({}, 0) is None
+
+
+def test_the_gate_and_the_fixtures_name_the_same_database_variable() -> None:
+    assert gate.TEST_DATABASE_VARIABLE == postgres.DATABASE_URL_VARIABLE
+
+
+def test_store_integration_requires_the_database_and_mutants_does_not() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    store = workflow.split("\n  store-integration:\n")[1].split("\n  package:\n")[0]
+    mutants = workflow.split("\n  mutants:\n")[1].split("\n  store-integration:\n")[0]
+    assert f"{postgres.DATABASE_URL_VARIABLE}: " in store
+    assert f'{postgres.REQUIRED_VARIABLE}: "1"' in store
+    assert f"{postgres.DATABASE_URL_VARIABLE}: " in mutants
+    assert f"{postgres.REQUIRED_VARIABLE}: " not in mutants
+
+
+def test_a_required_run_without_a_database_fails() -> None:
+    environment = {
+        key: value for key, value in os.environ.items() if key != postgres.DATABASE_URL_VARIABLE
+    }
+    environment[postgres.REQUIRED_VARIABLE] = "1"
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "tests/test_replay_check.py",
+        ],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == pytest.ExitCode.TESTS_FAILED, done.stdout
+    assert (
+        f"{postgres.REQUIRED_VARIABLE} is set but {postgres.DATABASE_URL_VARIABLE}" in done.stdout
+    )
+
+
+def _commit_all(root: Path, message: str) -> None:
+    _git(root, "add", "--all")
+    _git(root, "commit", "--quiet", "--message", message)
+
+
+def test_mutants_scope_includes_uncommitted_work_and_skips_pure_moves(tmp_path: Path) -> None:
+    root = _repo_with_history(tmp_path)
+    (root / "src" / "pkg").mkdir(parents=True)
+    _ = (root / "src" / "pkg" / "kept.py").write_text("A = 1\n")
+    _ = (root / "src" / "pkg" / "edited.py").write_text("B = 2\n")
+    _commit_all(root, "sources")
+    _git(root, "branch", "base")
+    _git(root, "mv", "src/pkg/kept.py", "src/pkg/moved.py")
+    _commit_all(root, "pure move")
+    _ = (root / "src" / "pkg" / "edited.py").write_text("B = 3\n")
+    _ = (root / "src" / "pkg" / "new.py").write_text("C = 4\n")
+    assert sorted(gate.changed_sources("base", root)) == [
+        Path("src/pkg/edited.py"),
+        Path("src/pkg/new.py"),
+    ]

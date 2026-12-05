@@ -136,7 +136,7 @@ which is what lets CrossHair report "confirmed over all paths" for them.
 
 ## 7. Algebraic laws as properties
 
-The invariants in [`specs/ledger.md`](../specs/ledger.md) are written as laws:
+The invariants in the spec package ([`specs/`](../specs/README.md)) are written as laws:
 
 - over generated command histories (Hypothesis): conservation, replay equivalence, idempotent
   retry, nothing after close;

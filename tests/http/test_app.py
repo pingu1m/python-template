@@ -4,12 +4,13 @@ import json
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import cast, override
+from typing import Annotated, Literal, cast, override
 
 import pytest
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
+from pydantic import BaseModel, Field
 
 from ledger.core import AccountOpened, CommandId, Event, UnreadableEvent
 from ledger.http import contract, openapi
@@ -200,6 +201,34 @@ def test_an_error_without_details_is_still_an_invalid_request() -> None:
     for error in (ValueError("not from validation"), RequestValidationError([])):
         response = _invalid_request(request, error)
         assert (response.status_code, response.body) == (400, expected)
+
+
+class Hold(BaseModel):
+    """One variant of a discriminated-union body, as a booking API might have."""
+
+    kind: Literal["hold"]
+    fee: int
+
+
+class Release(BaseModel):
+    """The other variant."""
+
+    kind: Literal["release"]
+
+
+def test_a_rejection_inside_a_union_body_names_the_variant_and_field() -> None:
+    app = FastAPI()
+    app.add_exception_handler(RequestValidationError, _invalid_request)
+
+    @app.post("/bookings")
+    def book(body: Annotated[Hold | Release, Field(discriminator="kind")]) -> str:
+        return body.kind
+
+    response = TestClient(app).post("/bookings", json={"kind": "hold"})
+    assert response.json() == {
+        "code": "invalid-request",
+        "message": "body.hold.fee: Field required",
+    }
 
 
 def test_the_contract_file_is_current() -> None:
