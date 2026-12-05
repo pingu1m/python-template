@@ -9,18 +9,21 @@ advisory.
 1. **Create from the template:** *Use this template → Create a new repository*.
 2. **Set ownership:** `name` and `description` in `pyproject.toml`, the owner in
    `.github/CODEOWNERS` and `specs/`.
-3. **Rename the package** if you like (`src/ledger` → `src/<yours>`): update `root_package` and
-   the module names in `.importlinter`, the `[project.scripts]` entry, `source_paths` under
-   `[tool.mutmut]`, the required lines in `tools/tidy.py`, and the codemap in `ARCHITECTURE.md`.
+3. **Replace the ledger** with your domain: follow [Starting a new project](#starting-a-new-project)
+   below.
 4. **Branch protection on `main`** (a ruleset):
    - Require a pull request before merging.
    - Require status checks: `gate` and `lean` (add `mutants` once PRs are flowing). Leave
-     `crosshair` optional. `evidence.json` records only the `gate` job's gates, not Lean or
-     mutation results, and the oracle tests skip in the `gate` job, so `lean` must be a required
-     check of its own: a skipped oracle test is not a pass.
+     `crosshair` and `evidence` optional. The oracle tests skip in the `gate` job, so `lean` must
+     be a required check of its own: a skipped oracle test is not a pass. The `evidence` job's
+     `bundle.json` records every job's result, but nothing reads it before merge until a merge
+     controller exists, so the required checks are what blocks a merge.
    - Require review from code owners.
    - Block force pushes and branch deletion.
-   - Enable the **merge queue**; the CI workflow already runs on `merge_group`.
+   - Enable the **merge queue**; the CI workflow already runs on `merge_group`. Starting values
+     (opinion; [ci-budget.md](ci-budget.md#merge-queue-and-revert-recommendations) has the
+     arithmetic): build concurrency 10–20, merge group size 5–10, status-check timeout a little
+     above the slowest required job's p95. Shrink groups when group failures rise.
    - **Plan note:** on a free personal account, rulesets and branch protection only work on
      **public** repositories. A private repository needs GitHub Pro, Team or an organization plan.
 5. **Give agents their own identity:** a GitHub App or bot account for agent commits and PRs, with
@@ -30,11 +33,35 @@ advisory.
 7. **Signed evidence:** GitHub artifact attestations work on public repositories or organization
    plans; on a private personal repository the CI step skips and the evidence file is uploaded
    unsigned.
-8. **Pin actions to commit SHAs** before relying on CI for anything sensitive; the template pins
-   major version tags, and an exact tag for `astral-sh/setup-uv`, which stopped publishing major
-   tags at v10.
+8. **Keep actions pinned to commit SHAs:** every `uses:` in `.github/workflows/` names a full
+   commit SHA with its release in a trailing comment (`# v7.0.1`). A tag can be moved to other
+   code; a SHA can't. The three sibling templates pin the same release of each shared action;
+   bump them together.
 9. **Secrets:** agents run without production credentials, with short-lived scoped tokens and
    egress limited to PyPI and GitHub. Never put secrets in the repository.
+
+## Starting a new project
+
+Everything below encodes the example ledger. Replace each item or delete it; keep the shape.
+
+| What | Where | What to do |
+|---|---|---|
+| The domain code | `src/ledger/` (`core/`, `shell/`, `cli.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
+| The tests | `tests/core/`, `tests/shell/`, `tests/test_cli.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation if your shell has concurrency |
+| The spec | `specs/ledger.md` | Write `specs/<domain>.md` with an owner, a version and an invariant table |
+| The contract scenarios | `contracts/ledger/basic.scenario`, run by `tests/core/test_contracts.py` | Write your own scenarios; they are shared with sibling repos only if the domain is |
+| The Lean model and oracle | `verification/lean-model/`, `tests/core/test_lean_oracle.py`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below) |
+| The package name | `pyproject.toml` (`name`, `[project.scripts]`, `source_paths` under `[tool.mutmut]`), `ruff.toml` (`known-first-party`), `.importlinter` (`root_package` and module names), the `ledger.core` line in `REQUIRED_LINES` in `tools/tidy.py`, the codemap in `ARCHITECTURE.md` | Rename together in one PR |
+| The `replay-matches` requirement | `REQUIRED_INVARIANT` in `tools/spec_evidence.py` | Keep it if your domain is event-sourced (the template requires it); give every spec a `replay-matches` row naming your replay property |
+| The skill eval | `evals/decider-core/tasks.json` | Rewrite the three tasks for your domain |
+| The owner | `.github/CODEOWNERS` and the spec header | Replace `@pingu1m` everywhere |
+
+**If you don't keep the Lean model:** delete `verification/`, `tests/core/test_lean_oracle.py`,
+the `lean` job in `.github/workflows/ci.yml` and `lean` in the `evidence` job's `needs` and
+command, remove `lean` from `REQUIRED_JOBS` in `tools/evidence.py`, drop `lean` from the required
+checks, and remove the `verification/` lines from `.github/CODEOWNERS`, `.claude/settings.json`,
+`POLICY_PATHS` in `tools/evidence.py` and `AGENTS.md`. Then say in each spec that no proof covers
+it. Rust's Kani and Aeneas jobs have no Python counterpart, so there is nothing else to drop.
 
 ## Local tools
 
@@ -56,8 +83,12 @@ the group on the command that needs it, as the commands in this repository do.
 
 - Bump `.python-version`, `requires-python` and `pythonVersion` in `pyrightconfig.json` on purpose,
   together, in their own PR.
-- `uv.toml` sets `exclude-newer = "7 days"`: `uv lock` won't pick a release younger than a week,
-  which is when most malicious uploads get found and yanked. The lockfile records the window
+- **Cooldown rule (the same in all three templates):** the package manager refuses any release
+  younger than 3 days, because most malicious uploads are found and yanked within days. A project
+  may set a longer window, never a shorter one; the window lives in package-manager config, never
+  in a script.
+- `uv.toml` sets `exclude-newer = "7 days"`, longer than the 3-day floor: `uv lock` won't pick a
+  release younger than a week. The lockfile records the window
   (`exclude-newer-span`), so `--locked` stays stable as time passes. In an emergency, override it
   for one package with `exclude-newer-package` in a reviewed PR.
 - `uv add` writes a lower bound at the newest release, which the cooldown then refuses. Add the

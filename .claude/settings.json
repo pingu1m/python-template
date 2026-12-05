@@ -35,7 +35,9 @@
       "Edit(./verification/**)",
       "Write(./verification/**)",
       "Edit(./tests/laws.py)",
-      "Write(./tests/laws.py)"
+      "Write(./tests/laws.py)",
+      "Edit(./evals/**)",
+      "Write(./evals/**)"
     ],
     "deny": [
       "Bash(uv publish:*)",

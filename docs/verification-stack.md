@@ -39,7 +39,7 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 | Every edit (Claude Code hook) | `ruff format`, `ruff check` | well under a second |
 | Agent tries to stop (hook) | Ruff, basedpyright, all tests, Import Linter, tidy, spec-evidence | about 4 s |
 | End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | about 4 s |
-| Push or PR (CI) | `gate` (all gates + evidence file + simulation), `lean` (model, proofs, axioms, differential test), `mutants` (PRs, changed files), `crosshair` (non-blocking) | under a minute each |
+| Push or PR (CI) | `gate` (all gates + evidence file + simulation), `lean` (model, proofs, axioms, differential test), `mutants` (PRs, changed files), `crosshair` (non-blocking), then `evidence` (bundles every job's result) | under a minute each |
 | Merge | CODEOWNERS review on protected paths; required checks; merge queue | human |
 | After merge (build it, see [trusted-merge.md](trusted-merge.md)) | random audits, deep verification queue, runtime monitors | async |
 
@@ -68,15 +68,22 @@ Report every symbolic or proof outcome as one of `proved`, `bounded-only`, `sear
 (`python-pr-evidence/v1-lite`, the same fields as the Rust template's `rust-pr-evidence/v1-lite`):
 commit, tree, dirty flag, Python and uv versions, the `uv.lock` id, the git ids of `contracts/`,
 `specs/`, `.importlinter`, `pyrightconfig.json`, `ruff.toml`, `uv.toml`, `pyproject.toml`,
-`tools/`, `tests/laws.py`, `verification/`, `.claude/` and `.github/`, and every gate's result and
-time. CI uploads it and, on public repositories, signs it with a GitHub artifact attestation. A
-merge controller checks this file rather than trusting a green badge; see
-[trusted-merge.md](trusted-merge.md) for the full schema it grows into.
+`tools/`, `evals/`, `tests/laws.py`, `tests/conftest.py`, `verification/`, `.claude/`, `.github/`,
+`_typos.toml`, `.python-version`, `AGENTS.md` and `CLAUDE.md`, and every gate's result and time.
 
-What the file does not say:
+CI's last job, `evidence`, runs after every other job and writes `target/evidence/bundle.json`
+(`python-pr-evidence-bundle/v1-lite`): the SHA-256, commit and result of the gate's file, and the
+result of every job (`gate`, `lean`, `mutants`, `crosshair`). It fails unless the gate's file is
+for the same commit and passed, `gate` and `lean` succeeded, and no other job failed (`crosshair`
+is advisory; `mutants` is skipped outside pull requests). CI uploads both files and, on public
+repositories, signs them with GitHub artifact attestations. A merge controller checks these files
+rather than trusting a green badge; see [trusted-merge.md](trusted-merge.md) for the full schema
+they grow into.
 
-- It records only the gates in `tools/gate.py`. The `lean`, `mutants` and `crosshair` jobs are not
-  in it; their results exist only as CI check statuses, so require `lean` and `mutants` as checks.
+What the files do not say:
+
+- The bundle records each job's result, not what the job checked: Lean theorem names, mutant
+  counts and CrossHair outcomes stay in the job logs.
 - The `gate` job builds no Lean oracle, so the three oracle tests skip there and its `test` gate
   still reads `passed`. A skipped test is not a pass: the `lean` job sets `LEDGER_LEAN_ORACLE`,
   which turns a missing oracle into a failure.
@@ -90,6 +97,6 @@ What the file does not say:
 | Hooks are Claude Code only | CI is the gate for every agent |
 | Mutation is scoped per changed module, not per changed line; no coverage gate by design | [test-quality.md](test-quality.md) |
 | No proof covers the Python code: the Lean theorems are about the model, and the differential test ties Python to it on generated inputs only | [deeper-verification.md](deeper-verification.md): a Rust core via PyO3 for a proof about shipped code |
-| The evidence file doesn't record `lean` or `mutants` | Required CI checks ([repository-setup.md](repository-setup.md)) |
+| The bundle records job results, not per-obligation outcomes (theorems, mutants) | Required CI checks ([repository-setup.md](repository-setup.md)); the full schema in [trusted-merge.md](trusted-merge.md) |
 | Frozen dataclasses and Import Linter can be bypassed at runtime (`object.__setattr__`, `importlib`) | Review; Ruff and tidy flag the usual routes; treat a bypass as a trust-boundary change |
 | Whether types and specs are well designed | Human review of spec changes ([spec-governance.md](spec-governance.md)) |

@@ -28,7 +28,10 @@ more than 70 platforms support it (official, vendor-reported).
 This repository fits the policy: one in-house skill, `decider-core` (`.claude/skills/`), versioned
 with the code, named in `AGENTS.md` where it applies ("Adding business logic? Load the
 `decider-core` skill"), for a long, occasional procedure: spec rows first, then types,
-`decide`/`evolve`, properties, laws and scenarios. It has no eval yet. Candidates shared with the
+`decide`/`evolve`, properties, laws and scenarios. Its eval is a fixed set of three tasks with an
+offline grader (`evals/decider-core/tasks.json`, `tools/skill_eval.py`); CI checks the task file
+and the grader, and you run the agent by hand with and without the skill
+([evals/README.md](../evals/README.md)). Candidates shared with the
 Rust and TypeScript templates (`spec-package`, `property-tests`, `mutation-on-diff`,
 `boundary-contracts`, `evidence-bundle`) should each be added only with an eval that shows a gain.
 
@@ -64,7 +67,7 @@ protected path has both an `Edit(...)` and a `Write(...)` entry. Permissions:
 
 - **allow** the gate, the test, lint and type tools, `uv sync --locked`;
 - **ask** before `uv add`, `uv remove`, `uv lock`, `uv pip`, commits, pushes, and edits to
-  `specs/`, `contracts/`, `pyproject.toml`, `tools/`, `.claude/`, `verification/` and
+  `specs/`, `contracts/`, `pyproject.toml`, `tools/`, `.claude/`, `verification/`, `evals/` and
   `tests/laws.py`;
 - **deny** edits to `.github/`, `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `uv.toml`,
   `uv.lock` and `.python-version`; destructive git and `git add -A` / `git add .`; `uv publish`;

@@ -1,0 +1,90 @@
+# Onboarding
+
+**Status:** for a person joining a project built from this template. Agents start at `AGENTS.md`
+instead.
+
+In this repository agents write most of the code and machines check it. Your job is the part
+machines can't do: approve what the code must mean (specs and contract scenarios), own the gates,
+and read the evidence when something looks wrong.
+
+## 1. Install the tools
+
+| Tool | Why | Install |
+|---|---|---|
+| uv 0.11.x | Python 3.14, every dev tool and the lockfile; `uv.toml` rejects other minor versions | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| git and the GitHub CLI (`gh`) | Branches, PRs, CI status | Your package manager |
+| elan (optional) | Builds the Lean model in `verification/lean-model/` when you change a rule | The pinned installer in the `lean` job of `.github/workflows/ci.yml`; [verification/README.md](../verification/README.md) has the build commands |
+
+Then, in a clone:
+
+```bash
+uv sync --locked                       # Python 3.14 and every pinned tool, from uv.lock
+uv run python -m tools.gate ci         # every gate, about four seconds
+```
+
+## 2. Run the gate
+
+`uv run python -m tools.gate ci` runs Ruff, basedpyright, pytest, Import Linter, typos, tidy,
+spec-evidence and pip-audit, and stops at the first failure. CI runs the same list
+(`GATES` in `tools/gate.py`) plus the `lean`, `mutants` and `crosshair` jobs. The single checks:
+
+```bash
+uv run python -m tools.gate tidy            # file size, comments, guard config, doc paths
+uv run python -m tools.gate spec-evidence   # every invariant names evidence that exists
+uv run --group mutation python -m tools.gate mutants main
+```
+
+## 3. Approve a spec change
+
+Only you change meaning. A PR marked **new behavior** edits `specs/` and `contracts/`; CODEOWNERS
+routes it to you, and everything else in it is checked by machines. Review it like this:
+
+1. Read the spec diff first, not the code: the contract table, the invariant rows and their
+   `Evidence` column, the version bump.
+2. Read the scenario diff in `contracts/`: each new line is an example a stranger could check by
+   hand. Ask for one that exercises each new error code.
+3. Check that each new invariant names a test or law that exists; the `spec-evidence` gate fails
+   otherwise, so a green `gate` check means the names resolve, not that the tests are strong.
+4. If a ledger rule changed, check that `verification/lean-model/` changed with it and the `lean`
+   check is green.
+5. Approve only the meaning. The code is approved by the required checks.
+
+[spec-governance.md](spec-governance.md) explains why the spec is the weak point and what a good
+spec row looks like.
+
+## 4. Read the evidence
+
+Each CI run uploads two files (the `evidence` and `evidence-bundle` artifacts), signed with
+artifact attestations on public repositories.
+
+`evidence.json` (`python-pr-evidence/v1-lite`), from the `gate` job:
+
+| Field | What to check |
+|---|---|
+| `change.commit`, `change.tree`, `change.dirty` | The exact commit checked; `dirty` must be `false` |
+| `environment` | Python and uv versions, the git id of `uv.lock` |
+| `policy` | The git id of each human-owned path; a change you didn't expect means a policy file changed |
+| `gates` | Each gate's `passed` or `failed` and its time |
+| `result` | `passed` only when every gate passed |
+
+`bundle.json` (`python-pr-evidence-bundle/v1-lite`), from the last job:
+
+| Field | What to check |
+|---|---|
+| `gate_evidence` | The SHA-256, commit and result of `evidence.json`; the commit must equal `change.commit` |
+| `jobs` | Each CI job's result: `success`, `failure`, `cancelled` or `skipped` (`mutants` runs on pull requests only) |
+| `problems`, `result` | Why the bundle fails, if it does; `gate` and `lean` must be `success` |
+
+What neither file proves: the oracle tests skip inside the `gate` job (the `lean` job runs them),
+CrossHair is advisory, and a passing record says the checks ran, not that the specs are right.
+[verification-stack.md](verification-stack.md#the-evidence-file) has the details.
+
+## 5. Find your way around
+
+- The **lifecycle map** in [docs/README.md](README.md#lifecycle-map) lists every stage of a
+  project's life, the page that covers it, and what the template doesn't cover yet.
+- [ARCHITECTURE.md](../ARCHITECTURE.md) is the codemap.
+- [repository-setup.md](repository-setup.md) lists the GitHub settings to configure and the
+  files to change when you start a new project.
+- [agent-setup.md](agent-setup.md#keeping-your-own-skills) says which judgments to keep doing
+  yourself.

@@ -117,6 +117,7 @@ runs (2026-12-04, wall time per job, setup included):
 | `lean` | yes | 10 | 34–50 s |
 | `mutants` | once PRs are flowing ([setup](repository-setup.md)) | 15 | 11–37 s (pull requests only) |
 | `crosshair` | no (`continue-on-error`) | 10 | 11–19 s |
+| `evidence` | no (runs after the others, bundles their results) | 5 | not measured yet |
 
 `mutants` keeps its 15-minute ceiling: a large diff mutates more code, and the measured runs are
 far below 10 minutes.
