@@ -144,3 +144,20 @@ def test_a_rebuilt_projection_skips_what_a_summary_already_holds(connection: Con
     )
     assert catch_up_summaries(connection) == 0
     assert load_summary(connection, "account-1") == AccountSummary(3, 7, 0, closed=False)
+
+
+def test_a_catch_up_waits_for_the_one_already_running(
+    database_url: str, connection: Connection
+) -> None:
+    with psycopg.connect(database_url) as running:
+        _ = running.execute("SELECT 1 FROM projection_checkpoints FOR UPDATE")
+        _ = connection.execute("SET lock_timeout = '50ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            _ = catch_up_summaries(connection)
+
+
+def test_a_catch_up_names_the_stream_it_cannot_read(connection: Connection) -> None:
+    _ = connection.execute(INSERT_RAW, ("account-1", 1, "AccountOpened", 9, '{"at": 1}'))
+    with pytest.raises(StoredEventUnreadableError) as raised:
+        _ = catch_up_summaries(connection)
+    assert str(raised.value) == "stream 'account-1': cannot read AccountOpened version 9"
