@@ -16,6 +16,8 @@
 - Every repository path the docs name exists, so a rename or a deleted example can't leave the
   docs pointing at nothing: backticked paths in Markdown (see `doc_paths`), bare paths in its code
   blocks and in `PLAIN_TEXT_DOCS` (see `bare_paths`), and every backticked glob matches a file.
+- A `Tier: cheap` plan has allowed files, stop conditions and a Done when line per step
+  (`tools/plan_tier.py`).
 - No tracked text file holds a zero-width or bidirectional control character: invisible in review,
   read by agents (the Rules File Backdoor hid instructions this way; docs/security.md).
 - `AGENTS.md` stays under `AGENTS_MAX_LINES`: a short file of rules an agent wouldn't infer.
@@ -46,6 +48,8 @@ import textwrap
 import tokenize
 from pathlib import Path
 from typing import cast
+
+from tools import plan_tier
 
 MAX_LINES = 800
 """The size at which a file must be split. A prompt to look, not a law: see docs/code-quality.md."""
@@ -223,7 +227,8 @@ def check(root: Path) -> list[str]:
     agents = root / "AGENTS.md"
     if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
         problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
-    problems += check_doc_paths(root) + check_hidden_characters(root) + check_project_readme(root)
+    problems += check_doc_paths(root) + plan_tier.check(root) + check_hidden_characters(root)
+    problems += check_project_readme(root)
     return problems + check_copy_locks(root) + check_append_only(root)
 
 

@@ -14,7 +14,7 @@ in the same PR.
 uv sync --locked                          # the locked environment (Python 3.14, every dev tool)
 uv run python -m tools.gate ci            # every gate CI runs; must pass before you say "done"
 uv run python -m tools.gate evidence      # the same gates, plus target/evidence/evidence.json
-uv run python -m tools.gate --help        # the single checks: tidy, spec-evidence, mutants
+uv run python -m tools.gate --help        # the single checks: tidy, spec-evidence, spec-ears, mutants
 ```
 
 The gate takes a few seconds. Run it once per feature or milestone; the hooks cover each edit.
@@ -87,10 +87,14 @@ Every PR says which one it is (the PR template asks):
 - Spec evidence: every invariant row in `specs/*.md` names a test, law or contract that exists
   (pending only while the spec is `draft` or the row is `pending:`), defined once and cited by one
   spec; every spec has `replay-matches`.
+- Spec EARS (`tools/spec_ears.py`): every `R<n>` row in `specs/*.md` is one EARS sentence with
+  exactly one SHALL and no weak word; a spec has at most three `[NEEDS CLARIFICATION` markers, and
+  none once approved.
 - Tidy (`tools/tidy.py`): files ≤ 800 lines; suppressions give a reason; to-dos name an issue; no
   commented-out code; no change-history comments; module constants have a docstring; the guard
   config stays; `tools/` uses the standard library only; no assertion that is always true; no
-  mocks in `tests/core` (the core is pure: call it); doc and plan paths exist; no zero-width or
+  mocks in `tests/core` (the core is pure: call it); doc and plan paths exist; a `Tier: cheap` plan
+  has Allowed files, Stop conditions and a Done when line per step; no zero-width or
   bidirectional control character in any file; this file stays under 200 lines. Why:
   [docs/test-quality.md](docs/test-quality.md).
 - Supply chain: `uv.lock` is used with `--locked` everywhere; `uv.toml` refuses releases younger
@@ -101,7 +105,8 @@ Every PR says which one it is (the PR template asks):
 
 The why behind these rules: [docs/functional-patterns.md](docs/functional-patterns.md) and
 [docs/code-quality.md](docs/code-quality.md). Adding business logic? Load the `decider-core` skill
-(`.claude/skills/decider-core/`) first.
+(`.claude/skills/decider-core/`) first. Turning an issue into a draft spec, reviewing a spec PR, or
+writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
 
 - Every domain is event-sourced: state is a fold of events (required; this template is not for CRUD).
 - The core stays pure: `decide(state, command) -> events | error`, `evolve(state, event) -> state |
@@ -127,6 +132,8 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
 - One task per session and a fresh session per PR; never carry a session across PRs.
 - For a multi-step task, write `plans/<issue>-<slug>.md` first ([plans/README.md](plans/README.md));
   update its Progress section before a compaction or handoff; at the end, check the diff against it.
+- Write the plan for the tier that will implement it (`plans/README.md`). Don't over-specify for a
+  frontier implementer; don't under-specify for a cheap one.
 - Explore in a subagent that returns a short summary (at most about 2,000 tokens).
 - Keep MCP servers few; prefer CLI tools with trimmed output.
 - Don't edit `AGENTS.md`, `CLAUDE.md` or `.claude/` mid-session: it breaks the prompt cache, which

@@ -2,7 +2,9 @@
 
 - **Owner:** @pingu1m
 - **Status:** approved
-- **Version:** 3 (2026-12-02): adds the account summary read model and its two invariants
+- **Version:** 4 (2026-12-05): the rejection and retry rules are also stated as EARS requirement
+  rows; no meaning changed. Version 3 (2026-12-02): adds the account summary read model and its
+  two invariants
 - **Implemented by:** `src/ledger/core`
 
 This is the human-approved meaning of the ledger. Agents implement and check against it; they never
@@ -28,6 +30,18 @@ nothing, so retrying it decides again.
 The shell's concurrency simulation showed that two clients racing could then lose a command
 silently: one client's lower id lands after the other's higher id and is reported as a no-op
 although it was never applied.
+
+## Requirements
+
+The contract table above in EARS form, one behavior per row, for the rules an implementer most
+often gets wrong.
+
+| Id | Requirement (EARS) | Evidence |
+|---|---|---|
+| `R1` | IF a command arrives that its contract-table row does not allow THEN THE SYSTEM SHALL reject it with a code from that row's Rejected with column | test `test_every_rejection_has_its_code` |
+| `R2` | WHEN a command arrives whose id already produced events THE SYSTEM SHALL decide it as a no-op with no new events | test `test_an_applied_command_id_is_a_no_op` |
+| `R3` | IF a command is rejected THEN THE SYSTEM SHALL append no event to the stored history | test `test_a_rejected_command_appends_nothing` |
+| `R4` | WHILE the account is closed, WHEN any command arrives THE SYSTEM SHALL reject it with `account-closed` | test `test_a_closed_account_rejects_everything` |
 
 ## Invariants and the evidence for each
 

@@ -1,7 +1,7 @@
 # Spec governance
 
-**Status:** spec packages, contract scenarios, the owner-approval rule and the `spec-evidence` gate
-are in the template. The spec-adequacy checks below are to **build** as the project grows.
+**Status:** spec packages, contract scenarios, the owner-approval rule, the `spec-evidence` gate and
+the `spec-ears` gate are in the template. The spec-adequacy checks below are to **build** as the project grows.
 
 ## Why the spec is the thing humans own
 
@@ -60,7 +60,9 @@ merged spec. For a new spec, the spec PR sets `**Status:** draft`, so the tests 
 don't exist yet are pending rather than failing ([below](#the-spec-package)), and the
 implementation PR sets it to `approved` once that evidence exists. A spec that is already
 `approved` stays approved: the spec PR marks only the new version's rows and scenarios pending
-([changing an approved spec](#changing-an-approved-spec)). Plans follow [plans/README.md](../plans/README.md). Design decisions that change
+([changing an approved spec](#changing-an-approved-spec)). Plans follow [plans/README.md](../plans/README.md).
+Specs are tier-independent: they state meaning, never implementation steps. Tier-specific detail
+belongs in the plan. Design decisions that change
 structure, a dependency, an interface or a gate become ADRs (`docs/adr/0000-template.md`; the
 triggers are in `AGENTS.md`). ADRs are cheap but nearly evidence-free on outcomes: about 63% of
 5,800 open-source ADRs were created already "accepted", and links to quality were small (study).
@@ -128,6 +130,13 @@ corpus folder through the PR. The spec PR (`specs/` and `contracts/` only) write
 
 The implementation PR writes the evidence, drops every `pending:` marker, renames the pending
 scenarios and their citations, and adds the corpus folder; the gate is then strict on the whole spec again.
+
+`spec-ears` fails if a requirement row is not one EARS sentence (`WHEN <trigger> THE SYSTEM SHALL
+<response>`, or the WHILE, IF … THEN and WHERE forms) with exactly one SHALL, or if it uses a weak
+word (ISO/IEC/IEEE 29148 terms to avoid). Split a requirement with two SHALL clauses into two rows.
+A `pending:` row is checked like any other. It also fails an approved spec that still has a
+`[NEEDS CLARIFICATION` marker, and any spec with more than three
+(`uv run python -m tools.gate spec-ears`).
 
 Keep specs small. Write invariants only for rules that would actually hurt if broken; a handful per
 domain is right, dozens is a burden.
