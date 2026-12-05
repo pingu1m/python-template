@@ -150,6 +150,48 @@ Checked 2026-12-02 against each tool's own docs and release metadata.
 ## CI and supply chain
 
 - **uv** (locking, `exclude-newer`): https://docs.astral.sh/uv/ · **pip-audit:** https://github.com/pypa/pip-audit
-- **Predictive test selection** (Meta): https://dl.acm.org/doi/10.1109/ICSE-SEIP.2019.00018
+- **Predictive test selection** (Meta; 10-minute goal; under a third of tests, >99.9% of faulty
+  changes caught): https://dl.acm.org/doi/10.1109/ICSE-SEIP.2019.00018 · https://engineering.fb.com/developer-tools/predictive-test-selection/
 - **SLSA, in-toto, Sigstore:** https://slsa.dev/ · https://github.com/in-toto/attestation · https://docs.sigstore.dev/
 - **OPA PR checks:** https://www.openpolicyagent.org/docs/cicd/pr-checks
+
+## CI at high volume
+
+- **DORA continuous integration** (commit-stage "upper limit of about 10 minutes"): https://dora.dev/capabilities/continuous-integration/
+- **Fowler, Continuous Integration** (XP ten-minute build): https://martinfowler.com/articles/continuousIntegration.html
+- **Jaspan and Green, build latency and predictability** (Google, IEEE Software 2023): https://research.google/pubs/developer-productivity-for-humans-part-4-build-latency-predictability-and-developer-productivity/ · summary (vendor): https://newsletter.getdx.com/p/build-times-and-developer-productivity
+- **Google presubmit and post-submit:** https://research.google/pubs/pub45861/ · https://testing.googleblog.com/2018/09/efficacy-presubmit.html · regression test selection at a fixed budget: https://research.google/pubs/regression-test-selection-at-scale-2/
+- **BMW pre- and post-submit CI:** https://arxiv.org/pdf/2501.11550
+- **Anthropic, agentic coding straining CI** (25x jobs; vendor): https://claude.com/resources/articles/agentic-coding-is-straining-ci-heres-how-we-scaled-test-impact-analysis-at-anthropic
+- **Caches:** Mercari Turborepo https://engineering.mercari.com/en/blog/entry/20260216-turborepo-remote-cache-accelerating-ci-to-move-fast/ · Sentry and Nx (vendor co-authors) https://blog.sentry.io/reduce-ci-time-with-nx-caching/ · Bazel remote caching https://bazel.build/remote/caching
+- **Flaky tests:** Uber https://www.uber.com/blog/flaky-tests-overhaul/ · Slack https://slack.engineering/handling-flaky-tests-at-scale-auto-detection-suppression
+- **Uber SubmitQueue** (serial queue collapse; speculation; builds per change): https://eng.uber.com/research/keeping-master-green-at-scale · https://arxiv.org/html/2501.03440v2 · https://www.uber.com/blog/slashing-ci-costs-at-uber/
+- **Google flake-aware culprit finding and SafeRevert:** https://research.google/pubs/flake-aware-culprit-finding/ · https://research.google/pubs/saferevert-when-can-breaking-changes-be-automatically-reverted/
+- **GitHub merge queue** (concurrency, merge limits): https://github.com/github/docs/blob/main/content/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue.md
+
+## Delivery metrics
+
+- **DORA metrics guide and history** (five metrics, rework rate added in 2024): https://dora.dev/guides/dora-metrics/ · https://dora.dev/guides/dora-metrics/history/
+- **DORA 2024 and 2025 reports:** https://services.google.com/fh/files/misc/2024_final_dora_report.pdf · https://services.google.com/fh/files/misc/2025_state_of_ai_assisted_software_development.pdf · https://dora.dev/dora-report-2025/
+- **DORA 2025 change-fail buckets** (secondary): https://rdel.substack.com/p/rdel-115-what-are-the-2025-benchmarks
+- **Four Keys** (archived January 2024): https://github.com/dora-team/fourkeys · **Apache DevLake DORA:** https://devlake.apache.org/docs/DORA
+- **Google, reliable releases and rollbacks:** https://cloud.google.com/blog/products/gcp/reliable-releases-and-rollbacks-cre-life-lessons/
+- **Shopify release culture:** https://shopify.engineering/software-release-culture-shopify
+- **Meta continuous deployment at scale** (OSDI '23): https://www.usenix.org/conference/osdi23/presentation/grubic
+- **Kayenta** (automated canary analysis): https://cloud.google.com/blog/products/gcp/introducing-kayenta-an-open-automated-canary-analysis-tool-from-google-and-netflix
+- **SRE Workbook error budget policy:** https://sre.google/workbook/error-budget-policy/
+- **Agent PRs:** AIDev https://arxiv.org/html/2507.15003v1 · AIDev-pop https://arxiv.org/html/2601.15195 · matched Claude Code study (revisions before merge) https://arxiv.org/html/2509.14745v3
+- **METR:** 2025 trial https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/ · 2026 update https://metr.org/blog/2026-02-24-uplift-update/
+
+## Skills, planning and review
+
+- **Agent Skills donated to the Agentic AI Foundation:** https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation
+- **Vercel, AGENTS.md beat skills in its evals** (vendor): https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals
+- **SkillsBench:** https://arxiv.org/abs/2602.12670 · **SWE-Skills-Bench:** https://arxiv.org/abs/2603.15401 · **AEVAL** (skill evals in CI): https://arxiv.org/pdf/2607.16345
+- **Planning guidance:** Anthropic https://code.claude.com/docs/en/best-practices · OpenAI https://developers.openai.com/codex/learn/best-practices.md
+- **Plans help coding agents** (ASE '26): https://arxiv.org/pdf/2608.06113 · https://arxiv.org/pdf/2604.12147 · **spec-driven development in practice:** https://arxiv.org/pdf/2608.25202
+- **AI review acceptance:** CodeRabbit comments https://arxiv.org/abs/2607.03316 · bot suggestions vs human https://arxiv.org/html/2603.15911v1
+- **SastBench** (LLM Semgrep triage): https://arxiv.org/html/2601.02941v1 · **review-effort prediction:** https://arxiv.org/html/2601.00753v2
+- **Claude Code security-review action:** https://github.com/anthropics/claude-code-security-review
+- **CI-Repair-Bench:** https://arxiv.org/pdf/2604.27148 · **Cloud-OpsBench:** https://arxiv.org/html/2603.00468 · **ITBench-AA:** https://huggingface.co/blog/ibm-research/itbench-aa
+- **Google SRE, AI for reliable operations** (agent guardrails): https://sre.google/resources/practices-and-processes/ai-engineering-reliable-operations/

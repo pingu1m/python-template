@@ -117,6 +117,33 @@ changed assumption is a denial.
 
 If demand exceeds review capacity, queue the work or add reviewers. Never lower the thresholds.
 
+## Review policy at volume
+
+| Rule | Why |
+|---|---|
+| Deterministic checks block: the gate, secret push protection, static analysis, dependency policy | They give the same answer every run |
+| At most **one** AI reviewer, posting comments only, **never a required check** | Developers accept about a third of AI review comments at best (36.4%, 10,191 PRs) and adopt AI suggestions at under a third of the human rate (16.6% vs 56.5%) (study). Stacking reviewers adds comments, not signal |
+| Route humans to risky PRs by cheap metadata: paths, size, file types, `CODEOWNERS` | Open-time metadata predicts which agent PRs need the most review effort (AUC 0.96; study). It predicts review cost, not defects |
+| AI security triage is a hint, not a gate | An LLM triaging Semgrep findings reached precision 0.14 (study: SastBench) |
+| Run Anthropic's security-review action only on trusted PRs | Its README says it is not hardened against prompt injection; external PRs need maintainer approval first (official). It publishes no accuracy numbers |
+
+Track the AI reviewer's comment acceptance weekly; if it stays near the field rate, cut its scope.
+
+## Ops agents
+
+Agents that fix CI, upgrade dependencies or investigate incidents follow the same rules as any
+other author:
+
+- **Every agent change is a PR** that re-runs the full CI workflow. A CI fix counts only when the
+  whole workflow is green again, not the one failing step; the best model tested fixed 18.9% of
+  real CI failures on that standard (study: CI-Repair-Bench).
+- **A root cause needs evidence:** log lines, metrics or a reproduction for every claimed cause.
+  Models often name the right cause without the evidence for it, and longer investigations add
+  false causes (study: Cloud-OpsBench, ITBench-AA).
+- **Guardrails** for any tool an agent can call (guideline: Google SRE): its own least-privilege
+  identity, a dry-run mode, rate limits and circuit breakers, one safety check before any
+  production change, and a pause button that stops every agent action.
+
 ## Audits and statistics
 
 With zero defects in *n* independent random audits, the 95% upper bound on the escape rate is
@@ -130,16 +157,18 @@ policy).
 
 Track from day one: share of PRs preserving contracts (the decisive number), proof breakage per PR,
 proof repair success, bad-approval risk (harmful auto-merged ÷ all auto-merged), miss rate,
-reverts and fix-forwards, incidents, escalations per day, queue age, CI minutes per PR, spec
-coverage of changes. Never reward raw PR or token volume.
+escalations per day, queue age, CI minutes per PR, spec coverage of changes. Never reward raw PR
+or token volume. Delivery stability (change fail rate, rework, reverts, fix-forwards) and the
+agent metric set are in [delivery-metrics.md](delivery-metrics.md).
 
 ## After merge
 
 Merge and deployment are separate gates. Keep a deployable "last fully verified" watermark:
 artifacts with pending deep checks don't deploy; a post-merge failure freezes descendants,
-bisects, and reverts or quarantines. Ship behavior changes behind flags with canary rollout and
-automatic rollback on domain metrics. Turn key invariants into production monitors (Datadog's
-FETCh caught rare violations that specs and tests had missed).
+bisects, and reverts or quarantines ([roll back first](delivery-metrics.md#roll-back-first)).
+Ship behavior changes behind flags with canary rollout and automatic rollback on domain metrics.
+Turn key invariants into production monitors (Datadog's FETCh caught rare violations that specs
+and tests had missed).
 
 ## Rollout
 

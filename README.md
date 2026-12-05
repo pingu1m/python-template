@@ -40,6 +40,7 @@ It is a small, working project (an event-sourced example ledger) that already ha
 verification stack, the functional patterns, code quality, how most PRs merge on evidence (lanes,
 merge controller, audits, metrics), spec governance, the GitHub settings you must configure, the
 CI budget, Python's proof boundary, agent setup, and the research behind it.
+[`docs/delivery-metrics.md`](docs/delivery-metrics.md) says what to measure once you ship.
 
 ## Use it for a new project
 

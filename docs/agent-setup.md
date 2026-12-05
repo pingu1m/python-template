@@ -13,15 +13,40 @@ are installed per machine.
 
 ## Skills
 
-Project skill (in this repository): `decider-core` scaffolds new business logic in the template's
-shape: spec rows first, then types, `decide`/`evolve`, properties, laws and scenarios.
+`SKILL.md` (a folder with a `SKILL.md` file plus optional scripts and references) is the neutral
+standard: Anthropic gave it to the Linux Foundation's Agentic AI Foundation, and Anthropic reports
+more than 70 platforms support it (official, vendor-reported).
 
-Skills worth building next, shared with the Rust and TypeScript templates: `spec-package` (write
-specs and contracts, refuse silent weakening), `property-tests` (Hypothesis, stateful machines),
-`mutation-on-diff`, `boundary-contracts` (schemas plus shared fixtures) and `evidence-bundle`.
+| Rule | Evidence |
+|---|---|
+| Rules that must always apply live in `AGENTS.md`, not in skills | In Vercel's evals an 8 KB docs index in `AGENTS.md` scored 100%, skills 53–79%; the agent never called the skill in 56% of cases (study, vendor blog, not replicated) |
+| A few in-house skills, for long, occasional procedures | Curated skills gained only +4.5 points on software-engineering tasks (study: SkillsBench) |
+| Name each skill in `AGENTS.md` ("when you do X, load skill Y") so it triggers | Explicit instructions lifted the skill from 53% to 79% in the same evals |
+| Pin each skill (in the repository, or vendored at a recorded commit) and eval it before trusting it: a few real tasks with and without it, graded by a separate grader | Skill testing is immature; an agent that runs and grades a skill can quietly patch it (study: AEVAL preprint) |
+| Don't bulk-install public skills | 92 of 98 public software-engineering skills had no significant effect, single skills ranged from +17.7 to −17.0 points (study: SWE-Skills-Bench); agent-written skills did worse than none (study: SkillsBench) |
+
+This repository fits the policy: one in-house skill, `decider-core` (`.claude/skills/`), versioned
+with the code, named in `AGENTS.md` where it applies ("Adding business logic? Load the
+`decider-core` skill"), for a long, occasional procedure: spec rows first, then types,
+`decide`/`evolve`, properties, laws and scenarios. It has no eval yet. Candidates shared with the
+Rust and TypeScript templates (`spec-package`, `property-tests`, `mutation-on-diff`,
+`boundary-contracts`, `evidence-bundle`) should each be added only with an eval that shows a gain.
 
 Treat third-party skills as code that runs with your permissions: read them before installing,
 record the upstream commit, and update by diffing.
+
+### Planning non-trivial work
+
+Anthropic and OpenAI document the same pattern (official), and controlled studies show plans help
+coding agents by 5 to 15 points on SWE-bench Verified (study):
+
+1. Clarify: ask until the task is unambiguous.
+2. Write a plan or spec file that names real files, functions and tests in this repository.
+3. Build in a fresh context, with the file as the definition of done.
+4. Check the diff against the plan; report correctness gaps only, not style.
+
+Scale the plan to the task: a bad plan does worse than none (study). Spec-driven-development
+toolkits have only weak, self-reported evidence (study); none is needed here.
 
 ## MCP servers and language servers
 
