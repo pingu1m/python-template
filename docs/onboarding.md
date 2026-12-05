@@ -32,7 +32,7 @@ and `crosshair` jobs. The single checks:
 ```bash
 uv run python -m tools.gate tidy            # size, comments, guard config, doc paths, invisible characters
 uv run python -m tools.gate spec-evidence   # every invariant names evidence that exists
-uv run --group mutation python -m tools.gate mutants main
+uv run --group mutation python -m tools.gate mutants origin/main
 ```
 
 ## 3. Approve a spec change
@@ -46,7 +46,7 @@ routes it to you, and everything else in it is checked by machines. Review it li
    hand. Ask for one that exercises each new error code.
 3. Check that each new invariant names a test or law that exists; the `spec-evidence` gate fails
    otherwise, so a green `gate` check means the names resolve, not that the tests are strong.
-4. If a ledger rule changed, check that `verification/lean-model/` changed with it and the `lean`
+4. If a domain rule changed, check that `verification/lean-model/` changed with it and the `lean`
    check is green.
 5. Approve only the meaning. The code is approved by the required checks.
 
@@ -60,7 +60,9 @@ spec row looks like.
 ## 4. Read the evidence
 
 Each CI run uploads two files (the `evidence` and `evidence-bundle` artifacts), signed with
-artifact attestations on public repositories.
+artifact attestations on public repositories. Fetch one by name, `gh run download <run id> -n
+evidence-bundle`: a plain `gh run download` also tries the image build's `*.dockerbuild` record and
+fails with "zip: not a valid zip file".
 
 `evidence.json` (`python-pr-evidence/v1-lite`), from the `gate` job:
 

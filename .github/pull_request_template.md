@@ -11,7 +11,7 @@ Human reviewer: <!-- someone other than the launcher; "none" only in lanes A–C
 
 - [ ] **equivalence**: refactor only; behavior must not change
   - Which test or property pins the behavior:
-- Code changed to make a proof or check pass? Which inputs behave differently?
+  - Code changed to make a proof or check pass? Which inputs behave differently?
 - [ ] **same contract**: new implementation, unchanged spec; properties, laws and contracts still pass
 - [ ] **bug fix**: unchanged outside the defect; a failing test was added first
 - [ ] **new behavior**: changes `specs/` and `contracts/` (owner review required)

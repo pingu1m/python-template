@@ -48,7 +48,7 @@ same rows.
 | # | Stage | Where | Status |
 |---|---|---|---|
 | 1a | Choosing a template | [README.md](../README.md#which-template) | Covered: which template, and one shared API contract (`contracts/api/ledger.openapi.json`) the frontend generates its types from |
-| 1b | Bootstrapping (rename, remove ledger, keep guardrails) | [repository-setup.md](repository-setup.md#starting-a-new-project), [template-sync.md](template-sync.md), `decider-core` skill | Covered: `copier copy` fills in the name and owner, then a checklist; no tagged template release yet |
+| 1b | Bootstrapping (rename, remove ledger, keep guardrails) | [repository-setup.md](repository-setup.md#starting-a-new-project), [template-sync.md](template-sync.md), `decider-core` skill | Covered: `copier copy` fills in the name and owner, then a checklist; the `generated-project` CI job keeps a fresh project green; no tagged template release yet |
 | 1c | Onboarding a human and an agent | [onboarding.md](onboarding.md), `AGENTS.md`, [team.md](team.md#keeping-your-skills) | Covered; no first-session agent prompt |
 | 2a | Spec format and governance | [spec-governance.md](spec-governance.md), `specs/`, `specs/_template.md`, `contracts/` | Covered; the spec-adequacy gate is documented only |
 | 2b | Request → spec → plan | [spec-governance.md](spec-governance.md#from-request-to-pr), `.github/ISSUE_TEMPLATE/`, [plans/README.md](../plans/README.md) | Covered: issue form, triage table, plan convention with a path check |

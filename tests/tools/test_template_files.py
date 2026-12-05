@@ -1,4 +1,4 @@
-"""Each Copier `.jinja` twin renders, with the default answers, to the plain file beside it.
+"""Each Copier `.jinja` twin renders, with this repository's answers, to the plain file beside it.
 
 The template repository keeps both: the plain file is what GitHub and the gate read here, the twin
 is what Copier writes into a new project (Copier skips a file whose `.jinja` sibling exists).
@@ -18,7 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 """The repository root."""
 
 TWINS = (".github/CODEOWNERS",)
-"""The plain files whose `.jinja` twin renders to them with the default answers."""
+"""The plain files whose `.jinja` twin renders to them with this repository's answers."""
+
+TEMPLATE_ANSWERS = {"project_name": "python-template", "owner": "pingu1m"}
+"""The answers this repository's plain files are written with; `owner` has no default in Copier."""
 
 PROJECT_README = "README.md.jinja"
 """The README Copier writes into a new project in place of this repository's `README.md`."""
@@ -47,16 +50,17 @@ def render(template: str, answers: dict[str, str]) -> str:
     return rendered
 
 
-def test_the_questions_have_defaults() -> None:
-    answers = default_answers((ROOT / "copier.yml").read_text())
-    assert answers == {"project_name": "python-template", "owner": "pingu1m"}
+def test_the_owner_has_no_default_and_is_validated() -> None:
+    copier_yml = (ROOT / "copier.yml").read_text()
+    assert default_answers(copier_yml) == {"project_name": "python-template"}
+    owner = copier_yml.split("\nowner:\n", 1)[1]
+    assert "  validator: " in owner
 
 
 @pytest.mark.parametrize("plain", TWINS)
 def test_the_twin_renders_to_the_plain_file(plain: str) -> None:
-    answers = default_answers((ROOT / "copier.yml").read_text())
     twin = (ROOT / f"{plain}.jinja").read_text()
-    assert render(twin, answers) == (ROOT / plain).read_text()
+    assert render(twin, TEMPLATE_ANSWERS) == (ROOT / plain).read_text()
 
 
 @pytest.mark.parametrize("plain", [*TWINS, "README.md"])
@@ -71,8 +75,7 @@ def test_render_substitutes_only_names() -> None:
 
 
 def test_the_project_readme_renders_with_working_links() -> None:
-    answers = default_answers((ROOT / "copier.yml").read_text())
-    readme = render((ROOT / PROJECT_README).read_text(), answers)
+    readme = render((ROOT / PROJECT_README).read_text(), TEMPLATE_ANSWERS)
     links = [found.group(1) for found in re.finditer(r"\]\(([^)#:]+)(?:#[^)]*)?\)", readme)]
     assert links
     assert [link for link in links if not (ROOT / link).exists()] == []

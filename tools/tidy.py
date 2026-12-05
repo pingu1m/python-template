@@ -13,8 +13,9 @@
   these to make a test pass, and they check nothing.
 - Core tests use no mocks: the core is pure, so a mock there replaces the behavior under test.
   Coding agents add mocks more often than people do (Hora and Robbes, MSR 2026).
-- Every backticked repository path in the docs and plans exists (see `doc_paths`), so a rename
-  can't leave the docs pointing at nothing.
+- Every repository path the docs name exists, so a rename or a deleted example can't leave the
+  docs pointing at nothing: backticked paths in Markdown (see `doc_paths`), bare paths in its code
+  blocks and in `PLAIN_TEXT_DOCS` (see `bare_paths`), and every backticked glob matches a file.
 - No tracked text file holds a zero-width or bidirectional control character: invisible in review,
   read by agents (the Rules File Backdoor hid instructions this way; docs/security.md).
 - `AGENTS.md` stays under `AGENTS_MAX_LINES`: a short file of rules an agent wouldn't infer.
@@ -24,6 +25,10 @@
   and stays editable. A new project replaces the template's example corpus and migration once:
   the owner lists those files in `BOOTSTRAP_ALLOWANCE`, which lets them be deleted, never edited
   (docs/repository-setup.md#starting-a-new-project).
+- In the template (where `copier.yml` exists), the project README Copier writes, `README.md.jinja`,
+  starts with a title from `project_name`, every relative link in it resolves, and it never says
+  "Use this template": GitHub's template button loses template updates. A project has no
+  `copier.yml`, so the check skips there.
 """
 
 import ast
@@ -105,8 +110,17 @@ STDLIB = sys.stdlib_module_names
 DOC_FILES = ("AGENTS.md", "README.md", "ARCHITECTURE.md")
 """Top-level Markdown files whose paths are checked, besides everything under `DOC_DIRS`."""
 
-DOC_DIRS = ("docs", ".claude/skills", "evals", "plans")
+DOC_DIRS = ("docs", ".claude/skills", "evals", "plans", "contracts", "specs", "verification")
 """Directories whose Markdown files' paths are checked; `docs` includes `docs/adr`."""
+
+PLAIN_TEXT_DOCS = ("ops/slo.yaml",)
+"""Non-Markdown files whose comments name repository paths without backticks."""
+
+BARE_PATH = re.compile(r"[\w.-]+(?:/[\w.-]*)+")
+"""A word that is a path and nothing else: no `:`, `$`, `<`, `*` or quotes."""
+
+BARE_PATH_EDGES = "\"'()[],;:.`"
+"""Punctuation a sentence or command may put around a path."""
 
 HIDDEN_CHARACTERS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 """Zero-width, bidirectional-control and byte-order-mark characters, written as escapes here."""
@@ -148,11 +162,29 @@ CORPUS_SUFFIX = ".json"
 BOOTSTRAP_ALLOWANCE = ".github/append-only-bootstrap.txt"
 """The owner's one-time list of template example files a new project may delete, one per line."""
 
+REUSED_PATH = "a listed path may be deleted, never written again; use a new number or folder"
+"""Why a new file at a listed path fails: git sees it as an edit of the deleted file."""
+
 GROWING_FILE = "expected-state.json"
 """The one file name in an append-only directory that grows: a new corpus file adds its key."""
 
 BASE_REF = "origin/main"
 """What the append-only check compares against; CI checks out full history, so it exists there."""
+
+COPIER_SETTINGS = "copier.yml"
+"""Copier's settings file: only the template has it, since Copier leaves it out of a project."""
+
+PROJECT_README = "README.md.jinja"
+"""The README Copier writes into a new project in place of this repository's `README.md`."""
+
+PROJECT_README_TITLE = "# {{ project_name }}"
+"""The line the project README starts with, so each project's README carries its own name."""
+
+TEMPLATE_BUTTON = "Use this template"
+"""Wording that sends people to GitHub's template button instead of Copier."""
+
+MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
+"""A Markdown link; the group is its target."""
 
 
 def check(root: Path) -> list[str]:
@@ -172,8 +204,35 @@ def check(root: Path) -> list[str]:
     agents = root / "AGENTS.md"
     if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
         problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
-    problems += check_doc_paths(root) + check_hidden_characters(root)
+    problems += check_doc_paths(root) + check_hidden_characters(root) + check_project_readme(root)
     return problems + check_append_only(root)
+
+
+def check_project_readme(root: Path) -> list[str]:
+    """Return the project README's problems: its title, the template button, missing links."""
+    if not (root / COPIER_SETTINGS).exists():
+        return []
+    path = root / PROJECT_README
+    text = path.read_text() if path.exists() else ""
+    problems: list[str] = []
+    if not text.startswith(PROJECT_README_TITLE):
+        problems.append(f"{PROJECT_README}: must start with `{PROJECT_README_TITLE}`")
+    if TEMPLATE_BUTTON in text:
+        problems.append(
+            f'{PROJECT_README}: says "{TEMPLATE_BUTTON}"; projects are made with Copier'
+        )
+    problems += [
+        f"{PROJECT_README}: links to `{link}`, which does not exist"
+        for link in relative_links(text)
+        if not (root / link).exists()
+    ]
+    return problems
+
+
+def relative_links(text: str) -> list[str]:
+    """The target of every Markdown link that is a repository path, without its `#anchor`."""
+    targets = (found.group(1).split("#")[0] for found in MARKDOWN_LINK.finditer(text))
+    return [target for target in targets if target and ":" not in target and target[0] != "/"]
 
 
 def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:
@@ -205,6 +264,8 @@ def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:
             continue
         if status == "M" and Path(path).name == GROWING_FILE:
             problems += _growing_file_problems(root, base, path)
+        elif status == "M" and path in allowed:
+            problems.append(f"{path}: append-only; {REUSED_PATH}")
         elif not (status == "D" and path in allowed):
             problems.append(f"{path}: append-only; add a new file instead of changing this one")
     return problems
@@ -297,22 +358,81 @@ def _repository_files(root: Path) -> list[str]:
 
 
 def check_doc_paths(root: Path) -> list[str]:
-    """Return a problem for each backticked path in the docs that names a missing file."""
+    """Return a problem for each path or glob in the docs that names no file."""
     docs = [root / name for name in DOC_FILES if (root / name).exists()]
     for directory in DOC_DIRS:
         docs += sorted((root / directory).rglob("*.md")) if (root / directory).is_dir() else []
+    plain = [root / name for name in PLAIN_TEXT_DOCS if (root / name).exists()]
     problems: list[str] = []
-    for doc in docs:
+    for doc in [*docs, *plain]:
         shown = str(doc.relative_to(root))
-        for path in doc_paths(doc.read_text()):
-            parts = path.removeprefix("./").rstrip("/").split("/")
-            top = parts[0]
-            names_repository = (
-                bool(top) and (root / top).is_dir() and not GENERATED_DIRECTORIES & set(parts)
-            )
-            if names_repository and not (root / "/".join(parts)).exists():
-                problems.append(f"{shown}: `{path}` does not exist; fix or drop the reference")
+        text = doc.read_text()
+        paths = (
+            bare_paths(text)
+            if doc in plain
+            else [*doc_paths(text), *bare_paths(text, code_blocks_only=True)]
+        )
+        problems += [
+            f"{shown}: `{path}` does not exist; fix or drop the reference"
+            for path in dict.fromkeys(paths)
+            if _names_missing_path(root, path)
+        ]
+        problems += [
+            f"{shown}: `{glob}` matches no file; fix or drop the reference"
+            for glob in doc_globs(text)
+            if _names_repository(root, glob) and not any(root.glob(glob.removeprefix("./")))
+        ]
     return problems
+
+
+def _names_repository(root: Path, path: str) -> bool:
+    """Whether `path` starts in a folder of this repository that a fresh checkout has."""
+    parts = path.removeprefix("./").rstrip("/").split("/")
+    top = parts[0]
+    return (
+        top not in {"", ".", ".."}
+        and (root / top).is_dir()
+        and not GENERATED_DIRECTORIES & set(parts)
+    )
+
+
+def _names_missing_path(root: Path, path: str) -> bool:
+    """Whether `path` names a file or folder in this repository that does not exist."""
+    return _names_repository(root, path) and not (root / path.removeprefix("./")).exists()
+
+
+def bare_paths(text: str, *, code_blocks_only: bool = False) -> list[str]:
+    """Return the words that are paths: in fenced code blocks only, or anywhere in the text."""
+    in_code_block = False
+    paths: list[str] = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code_block = not in_code_block
+            continue
+        if in_code_block or not code_blocks_only:
+            words = (word.strip(BARE_PATH_EDGES) for word in line.split())
+            paths += [word for word in words if BARE_PATH.fullmatch(word)]
+    return paths
+
+
+def doc_globs(text: str) -> list[str]:
+    """Return backticked tokens outside code blocks that are a glob over one path, like `a/*.py`."""
+    in_code_block = False
+    globs: list[str] = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code_block = not in_code_block
+            continue
+        if not in_code_block:
+            globs += [
+                token
+                for token in line.split("`")[1::2]
+                if "/" in token
+                and "*" in token
+                and not any(character.isspace() for character in token)
+                and not (PATTERN_CHARACTERS - {"*"}) & set(token)
+            ]
+    return globs
 
 
 def doc_paths(text: str) -> list[str]:

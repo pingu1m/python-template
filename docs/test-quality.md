@@ -35,6 +35,13 @@ the full report is `python-07-test-quality.md` in the research notes.
   `disable_mutation_types`; `tidy` requires a reason on every pragma. mutmut 3.5's
   `type_check_command` drops type-invalid mutants but supports only mypy and pyrefly, so it is not
   wired here (the template uses basedpyright), and it can also drop some valid mutants.
+- **A local green is not a CI green.** The same commit can show a mutant killed locally and
+  survived in CI (seen on a test project: stale `mutants/` state from an earlier run without the
+  database is one possible cause). CI's `mutants` job is the verdict; delete `mutants/` before a
+  local run that should match it.
+- **An exhaustive `match` breeds equivalent mutants.** A `case X(): pass` arm for a variant a
+  predicate ignores keeps the `match` exhaustive (no `case _:`, docs/code-quality.md), and mutmut
+  reports removing it as a survivor. Mark the arm `# pragma: no mutate -- exhaustive match arm`.
 - **Every non-killed status fails the gate**: `survived`, `no tests`, `timeout` and `suspicious`.
   A timeout is not a kill.
 

@@ -113,8 +113,35 @@ projection rebuilds alone: truncate its tables and reset its checkpoint, then ca
   test reached the database: a green job means the store tests ran. Neither name contains the
   package name, so a rename can't put the job and the tests out of step. Mutation testing without
   the database reports the code only database tests reach as `no tests`; CI's `mutants` job sets
-  the URL. Locally:
+  the URL and only the URL: with `TEST_DATABASE_REQUIRED` too, every mutant run that reaches no
+  database would fail, which mutmut counts as a kill. Locally:
   `TEST_DATABASE_URL=postgresql://user:password@localhost:5432/db uv run pytest`.
+
+## Retiring a table
+
+Squawk bans `DROP TABLE` (`ban-drop-table`), because a running deploy may still read the table. So
+a table goes in two PRs, expand then contract:
+
+1. **Expand:** the code stops reading and writing the table (for the example, `catch_up_summaries`,
+   `load_summary` and `SUMMARY_PROJECTION` in `src/ledger/shell/pg_store.py`); nothing in the
+   schema changes. Deploy it.
+2. **Contract**, after one deploy of the expand: a new migration drops the table and its
+   checkpoint row, with squawk's ignore comment on the line before the statement and a reason:
+
+```sql
+SET lock_timeout = '1s';
+SET statement_timeout = '5s';
+-- account_summaries is unread since the expand PR (#<number>), deployed on <date>.
+-- squawk-ignore ban-drop-table
+DROP TABLE account_summaries;
+DELETE FROM projection_checkpoints WHERE name = 'account_summaries';
+```
+
+That is how a project built from the template retires the example's `account_summaries` table if
+it keeps `0001_events.sql`. A project that has never deployed can instead delete the example
+migration through the allowance and write its own under a new number, such as `0002_<yours>.sql`:
+a listed path may be deleted but never written again
+([repository-setup.md](repository-setup.md#starting-a-new-project)).
 
 ## Backup and restore
 

@@ -57,9 +57,7 @@ def review(root: Path) -> Review:
     definitions = _defined_names(root)
     found = Review()
     citing_specs: dict[str, set[str]] = {}
-    for spec in sorted((root / "specs").glob("*.md")):
-        if spec.name == "README.md" or spec.name.startswith("_"):
-            continue
+    for spec in spec_files(root):
         shown = str(spec.relative_to(root))
         text = spec.read_text()
         rows = evidence_rows(text)
@@ -86,6 +84,12 @@ def review(root: Path) -> Review:
         if len(specs) > 1
     )
     return found
+
+
+def spec_files(root: Path) -> list[Path]:
+    """Every spec under `specs/`, leaving out its README and templates such as `_template.md`."""
+    specs = sorted((root / "specs").glob("*.md"))
+    return [spec for spec in specs if spec.name != "README.md" and not spec.name.startswith("_")]
 
 
 def spec_status(text: str) -> str:

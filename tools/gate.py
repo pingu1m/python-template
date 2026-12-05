@@ -106,8 +106,37 @@ def check_specs(root: Path) -> list[str]:
     return found.problems
 
 
-REPLAY_CHECKED = ("contracts/ledger/basic.scenario", "contracts/events/ledger/v1")
-"""The histories `replay-check` re-checks in the gate: the scenario and the golden corpus."""
+def replay_check(root: Path) -> list[str]:
+    """Run `replay-check` on the scenarios and event corpus of every spec that is not a draft."""
+    paths, problems = replay_check_paths(root)
+    return problems or run_program(["python", "-m", "ledger", "replay-check", *paths], root)
+
+
+def replay_check_paths(root: Path) -> tuple[list[str], list[str]]:
+    """The histories of every spec that is not a draft, and a problem for each that has none.
+
+    A spec's histories are the `.scenario` files in `contracts/<spec>/` and each version folder in
+    `contracts/events/<spec>/`. A spec that is not a draft must have scenarios, so approving a spec
+    can't skip its replay; with no spec outside draft there is nothing to check, which also fails.
+    """
+    paths: list[str] = []
+    problems: list[str] = []
+    for spec in spec_evidence.spec_files(root):
+        if spec_evidence.spec_status(spec.read_text()) == spec_evidence.DRAFT:
+            continue
+        folder = f"contracts/{spec.stem}/"
+        scenarios = sorted((root / folder).glob("*.scenario"))
+        if not scenarios:
+            problems.append(
+                f"specs/{spec.name} is not a draft, so `{folder}` must hold its scenarios"
+            )
+        corpus = root / "contracts" / "events" / spec.stem
+        versions = sorted(path for path in corpus.glob("*") if path.is_dir())
+        paths += [str(path.relative_to(root)) for path in (*scenarios, *versions)]
+    if not paths and not problems:
+        problems.append("no spec outside draft, so there is nothing to replay-check")
+    return paths, problems
+
 
 GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("format", ["ruff", "format", "--check", "."]),
@@ -122,7 +151,7 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
         "openapi",
         ["python", "-m", "ledger.http.openapi", "--check", "contracts/api/ledger.openapi.json"],
     ),
-    ("replay-check", ["python", "-m", "ledger", "replay-check", *REPLAY_CHECKED]),
+    ("replay-check", replay_check),
     ("workflows", ["zizmor", "--offline", ".github/workflows"]),
     ("licences", licences),
     ("audit", audit),

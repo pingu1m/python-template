@@ -99,7 +99,7 @@ uv run python -m tools.gate ci                     # every gate; stop at the fir
 uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
 uv run python -m tools.gate tidy                   # file size, suppressions, comments, guard config
 uv run python -m tools.gate spec-evidence          # every invariant names evidence that exists
-uv run --group mutation python -m tools.gate mutants main          # mutation-test what changed
+uv run --group mutation python -m tools.gate mutants origin/main   # mutation-test what changed
 uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py
 printf '{"id": 1, "command": "open"}\n{"id": 2, "command": "deposit", "amount": 100}\n' | uv run ledger
 ```

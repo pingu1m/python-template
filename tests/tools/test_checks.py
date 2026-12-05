@@ -234,6 +234,22 @@ def test_doc_paths_skip_code_blocks_commands_and_patterns() -> None:
     assert tidy.doc_paths(text) == ["src/ledger/cli.py", "docs/"]
 
 
+def test_tidy_reads_code_blocks_globs_and_plain_text_docs(tmp_path: Path) -> None:
+    (tmp_path / "src" / "real").mkdir(parents=True)
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "verification").mkdir()
+    _ = (tmp_path / "src" / "real" / "a.py").write_text("")
+    _ = (tmp_path / "verification" / "README.md").write_text(
+        "`src/real/*.py` `src/gone/*.py`\n```bash\ncat src/real/a.py 'src/gone.py' ../x/y\n```\n"
+    )
+    _ = (tmp_path / "ops" / "slo.yaml").write_text("# owner of src/real/a.py and src/old.md.\n")
+    assert tidy.check_doc_paths(tmp_path) == [
+        "verification/README.md: `src/gone.py` does not exist; fix or drop the reference",
+        "verification/README.md: `src/gone/*.py` matches no file; fix or drop the reference",
+        "ops/slo.yaml: `src/old.md` does not exist; fix or drop the reference",
+    ]
+
+
 def test_tidy_rejects_a_doc_naming_a_missing_path(tmp_path: Path) -> None:
     (tmp_path / "docs").mkdir()
     (tmp_path / "src" / "real").mkdir(parents=True)
@@ -357,7 +373,8 @@ def test_the_bootstrap_allowance_lets_listed_example_files_be_deleted(tmp_path: 
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
-        pytest.param("edit", "append-only", id="an edit stays refused"),
+        pytest.param("edit", "never written again", id="an edit stays refused"),
+        pytest.param("rewrite", "never written again", id="a new file at a listed path"),
         pytest.param("unlisted", "append-only", id="an unlisted deletion stays refused"),
         pytest.param("folder", "append-only", id="a folder entry covers nothing"),
     ],
@@ -370,6 +387,9 @@ def test_the_bootstrap_allowance_covers_only_deleted_listed_paths(
     match change:
         case "edit":
             _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE c ();\n")
+        case "rewrite":
+            (root / "migrations" / "0001.sql").unlink()
+            _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE mine ();\n")
         case "unlisted":
             (root / "migrations" / "0001.sql").unlink()
             (root / "contracts" / "events" / "v1" / "0001.json").unlink()
@@ -452,11 +472,16 @@ def test_store_integration_requires_the_database_and_mutants_does_not() -> None:
     assert f"{postgres.REQUIRED_VARIABLE}: " not in mutants
 
 
-def test_a_required_run_without_a_database_fails() -> None:
+def _required_environment() -> dict[str, str]:
+    """This process's environment with the database required and its URL unset."""
     environment = {
         key: value for key, value in os.environ.items() if key != postgres.DATABASE_URL_VARIABLE
     }
     environment[postgres.REQUIRED_VARIABLE] = "1"
+    return environment
+
+
+def test_a_required_run_without_a_database_fails() -> None:
     done = subprocess.run(
         [
             sys.executable,
@@ -468,7 +493,7 @@ def test_a_required_run_without_a_database_fails() -> None:
             "tests/test_replay_check.py",
         ],
         cwd=ROOT,
-        env=environment,
+        env=_required_environment(),
         capture_output=True,
         text=True,
         check=False,
@@ -477,6 +502,18 @@ def test_a_required_run_without_a_database_fails() -> None:
     assert (
         f"{postgres.REQUIRED_VARIABLE} is set but {postgres.DATABASE_URL_VARIABLE}" in done.stdout
     )
+
+
+def test_collecting_tests_with_the_database_required_passes() -> None:
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "--collect-only", "tests/test_replay_check.py"],
+        cwd=ROOT,
+        env=_required_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == pytest.ExitCode.OK, done.stdout + done.stderr
 
 
 def _commit_all(root: Path, message: str) -> None:
@@ -498,4 +535,78 @@ def test_mutants_scope_includes_uncommitted_work_and_skips_pure_moves(tmp_path: 
     assert sorted(gate.changed_sources("base", root)) == [
         Path("src/pkg/edited.py"),
         Path("src/pkg/new.py"),
+    ]
+
+
+def test_tidy_checks_the_project_readme_only_in_the_template(tmp_path: Path) -> None:
+    _ = (tmp_path / "copier.yml").write_text("owner:\n  type: str\n")
+    _ = (tmp_path / "LICENSE").write_text("licence\n")
+    readme = tmp_path / tidy.PROJECT_README
+    missing = tidy.check_project_readme(tmp_path)
+    _ = readme.write_text("# {{ project_name }}\n\n[a](LICENSE#top) [b](https://e.com) [c](#x)\n")
+    clean = tidy.check_project_readme(tmp_path)
+    _ = readme.write_text("# Template\n\nUse this template. See [gone](docs/gone.md).\n")
+    problems = tidy.check_project_readme(tmp_path)
+    (tmp_path / "copier.yml").unlink()
+    assert missing == [f"{tidy.PROJECT_README}: must start with `{tidy.PROJECT_README_TITLE}`"]
+    assert clean == []
+    assert problems == [
+        *missing,
+        f'{tidy.PROJECT_README}: says "{tidy.TEMPLATE_BUTTON}"; projects are made with Copier',
+        f"{tidy.PROJECT_README}: links to `docs/gone.md`, which does not exist",
+    ]
+    assert tidy.check_project_readme(tmp_path) == []
+
+
+def test_project_readme_links_are_read_without_anchors_or_urls() -> None:
+    text = "[a](docs/x.md#y) [b](https://e.com) [c](#here) [d](AGENTS.md) [e](/abs) [f](mailto:a)"
+    assert tidy.relative_links(text) == ["docs/x.md", "AGENTS.md"]
+
+
+def _spec(root: Path, name: str, status: str, *folders: str) -> None:
+    """Write `specs/<name>.md` with the given status and create the given folders."""
+    (root / "specs").mkdir(exist_ok=True)
+    _ = (root / "specs" / f"{name}.md").write_text(f"- **Status:** {status}\n")
+    for folder in folders:
+        (root / folder).mkdir(parents=True, exist_ok=True)
+
+
+def test_replay_check_reads_the_histories_of_every_spec_that_is_not_a_draft(
+    tmp_path: Path,
+) -> None:
+    _spec(tmp_path, "kept", "approved", "contracts/events/kept/v2", "contracts/events/kept/v1")
+    _spec(tmp_path, "planned", "draft", "contracts/planned", "contracts/events/planned/v1")
+    (tmp_path / "contracts" / "kept").mkdir()
+    for name in ("b.scenario", "a.scenario", "notes.md"):
+        _ = (tmp_path / "contracts" / "kept" / name).write_text("")
+    _ = (tmp_path / "contracts" / "planned" / "a.scenario").write_text("")
+    _ = (tmp_path / "specs" / "_template.md").write_text("- **Status:** approved\n")
+    _ = (tmp_path / "contracts" / "events" / "kept" / "README.md").write_text("prose\n")
+    assert gate.replay_check_paths(tmp_path) == (
+        [
+            "contracts/kept/a.scenario",
+            "contracts/kept/b.scenario",
+            "contracts/events/kept/v1",
+            "contracts/events/kept/v2",
+        ],
+        [],
+    )
+
+
+@pytest.mark.parametrize("folder", ["contracts", "contracts/lost"])
+def test_replay_check_fails_an_approved_spec_without_scenarios(tmp_path: Path, folder: str) -> None:
+    _spec(tmp_path, "lost", "approved", folder)
+    paths, problems = gate.replay_check_paths(tmp_path)
+    assert paths == []
+    assert problems == [
+        "specs/lost.md is not a draft, so `contracts/lost/` must hold its scenarios"
+    ]
+    assert gate.replay_check(tmp_path) == problems
+
+
+def test_replay_check_with_only_drafts_has_nothing_to_check_and_fails(tmp_path: Path) -> None:
+    _spec(tmp_path, "planned", "draft", "contracts/planned")
+    _ = (tmp_path / "contracts" / "planned" / "a.scenario").write_text("")
+    assert gate.replay_check(tmp_path) == [
+        "no spec outside draft, so there is nothing to replay-check"
     ]
