@@ -4,7 +4,9 @@
 well: a deterministic concurrency simulation, laws searched symbolically by CrossHair,
 diff-scoped mutation testing, and a **differential test against a proved Lean model** (see
 [Running examples](#running-examples)). The Lean model's laws are proved; the Python core is tied to
-them by testing, not proof. A verified Rust core via PyO3 is described below but not wired.
+them by testing, not proof. Projects get the Lean model only when they ask for it
+([The formal model is opt-in](#the-formal-model-is-opt-in)). A verified Rust core via PyO3 is
+described below but not wired.
 
 ## The Python proof boundary
 
@@ -30,9 +32,9 @@ So Python's proof story is architectural. When a rule needs a proof, choose one 
    relying on panics, and treat the maturin build as packaging, not proof.
 2. **A Lean model as an oracle (the Cedar pattern).** Keep a small Lean model of the rules with
    kernel-checked theorems, compile it to an executable, and run it against the Python core on
-   generated inputs, keeping every disagreement as a regression case. The Rust template does this
-   (`verification/lean-model/`). **This template wires this route**: the same model, copied into
-   `verification/lean-model/`, drives `tests/core/test_lean_oracle.py`.
+   generated inputs, keeping every disagreement as a regression case. The Rust template does this.
+   **This template wires this route**: the same model, copied into `verification/lean-model/`,
+   drives `tests/core/test_lean_oracle.py`.
 
 Either way, claim "a verified core inside a tested service", never "a verified Python service".
 
@@ -81,6 +83,34 @@ strengthen a precondition, add an axiom, a `sorry` or a trusted function, or swi
 `verification/` and `tests/laws.py` are owner-reviewed (CODEOWNERS) and ask before an edit
 (`.claude/settings.json`); the `lean` job rejects `sorry` and non-standard axioms.
 
+## The formal model is opt-in
+
+Copier asks `formal_model` when a project is made; the answer defaults to no
+([ADR 0002](adr/0002-formal-model-opt-in.md)). With yes, the project gets the Lean model: the
+`lean-model` folder, `spec-mutants.sh`, `check-axioms.sh` and the README in `verification/`, the
+oracle test `test_lean_oracle.py` in `tests/core/`, the `lean` CI job (a required check), the Lean
+evidence in the spec's `decide-matches-spec` row and the Lean rows of
+[`verification/TRUSTED-BASE.md`](../verification/TRUSTED-BASE.md). With no, none of that exists.
+Either way every project keeps the checks that tie the code to the spec: the laws in
+`tests/laws.py` (Hypothesis in the gate, CrossHair in CI), the spec-table law
+`decide_matches_the_spec`, the contract scenarios, the concurrency simulation, mutation testing,
+the trusted-base table, owner-approved reference rules and the reward-hacking rule below.
+
+Why no is the default, from this template's own runs and its Rust sibling's (study, our runs):
+Kani caught one real bug cheaply in Rust (a full-balance withdrawal refused) that the property
+tests missed; the Lean model caught no code bug. Its value was showing the theorems were weaker
+than the spec: 10 of 16 spec mutants survived until the spec-table theorem was added. The one real
+spec bug (concurrent clients losing commands) came from the simulation. Every test drive on a new
+domain paid to rewrite the model, its theorems and its spec mutants. AWS's Cedar reports the same
+ratio: proofs found 4 bugs, differential and property tests 21 (study). Proof pays where the spec
+is objective, slow-changing and costly to get wrong: see [Should this be proved?](#should-this-be-proved).
+
+**Turning it on later:** in the project, `uvx --from 'copier==9.19.1' copier update --defaults
+--data formal_model=true`, then resolve any conflicts and make the gate pass; or copy those files
+and the `lean` job of the CI workflow from the template by hand. Either way, model your own rules
+before you rely on it: the template's model, theorems and spec mutants describe the example ledger.
+Then add `lean` to the required checks ([repository-setup.md](repository-setup.md)).
+
 ## Proving the right thing
 
 A proof says "no violation of this statement, under this model of the world", never "no bugs". If
@@ -90,7 +120,9 @@ check the proof text; every proof says what it trusts. Sources: Fabio Akita's re
 of formal proofs, and Anthropic's report on proving large binaries with LLMs
 ([sources](sources.md#specifications-and-proofs)).
 
-**Should this be proved?** Prove a rule only when every answer is yes:
+### Should this be proved?
+
+Prove a rule only when every answer is yes:
 
 - The spec is objective: a table, an RFC, a law, not a product opinion.
 - It changes slowly: years, not the next quarter.
@@ -118,9 +150,9 @@ never left disabled.
 satisfies the proof trivially. An agent never changes shipped code, a reference rule or an
 assumption only to make a proof or check pass. When core code and proofs change in one PR, the PR
 says which inputs now behave differently, and the contract scenarios and the golden corpus pass
-unchanged. Two checks test the theorems themselves: witnesses (`LedgerModel/Witnesses.lean`) show
-no theorem is vacuous, and spec mutation (`verification/spec-mutants.sh`) shows a wrong model
-breaks one.
+unchanged.
+Two checks test the theorems themselves: witnesses (`LedgerModel/Witnesses.lean`) show no theorem is
+vacuous, and spec mutation (`verification/spec-mutants.sh`) shows a wrong model breaks one.
 
 **What proofs cannot stop.** Most harmful incidents are not proof-shaped: stolen or mishandled
 credentials, an upstream fix that sits unreleased for months, a patch applied to the wrong entry

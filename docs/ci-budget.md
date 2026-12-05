@@ -1,6 +1,7 @@
 # CI budget
 
-**Status:** the template's CI runs the gate, the Lean model with its differential test,
+**Status:** the template's CI runs the gate, the Lean model with its differential test (in projects
+only with Copier's `formal_model`; [deeper-verification.md](deeper-verification.md#the-formal-model-is-opt-in)),
 diff-scoped mutation testing, a non-blocking CrossHair job, the Postgres store tests
 (`store-integration`) and the image build (`package`). `verify-main.yml` reruns all of it after
 each merge and moves `verified`. The budget rules, caching and
@@ -15,8 +16,8 @@ deferred-check machinery below apply as volume grows.
 | Local, full gate | 13 gates (now with `openapi` and `replay-check`) | about 6 s; tests 3.1 s without a database (the Postgres tests skip), 4.8 s with one |
 | Local, mutation on the whole package | 1,049 mutants, all killed, with a local Postgres | about 18 s (Apple M4 Pro) |
 | Local, CrossHair on the laws | 4 laws | under 1 s |
-| Local, Lean model | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |
-| CI, per job | gate, lean, mutants, crosshair, store-integration, package | under a minute or two each, mostly setup |
+| Local, Lean model (with `formal_model`) | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |
+| CI, per job | gate, mutants, crosshair, store-integration, package, and lean with the Lean model | under a minute or two each, mostly setup |
 
 Keep it there: no CI job should take more than a few minutes. If one grows, split or scope it
 before adding runners.
@@ -97,8 +98,8 @@ self-reported):
 
 | Stage | What runs | In this template |
 |---|---|---|
-| Fast pre-merge gate | Selected checks; slow, heavy and flaky tests move off the blocking path | `pull_request`: `gate`, `lean`, `mutants` (changed files only); `crosshair` never blocks |
-| Merge queue | The gate again, on the PR plus every PR ahead of it | `merge_group`: `gate`, `lean`, `crosshair` |
+| Fast pre-merge gate | Selected checks; slow, heavy and flaky tests move off the blocking path | `pull_request`: `gate`, `lean` (with the Lean model), `mutants` (changed files only); `crosshair` never blocks |
+| Merge queue | The gate again, on the PR plus every PR ahead of it | `merge_group`: `gate`, `lean` (with the Lean model), `crosshair` |
 | Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: `verify-main.yml` runs all of `ci.yml`, `mutants` on the push included, then fast-forwards `verified` ([release.md](release.md#the-watermark-last-fully-verified)) |
 
 `ci.yml` cancels a superseded run on a PR branch; `verify-main.yml` never cancels: every merge gets
@@ -117,7 +118,7 @@ runs (2026-12-04, wall time per job, setup included):
 | Job | Required | `timeout-minutes` | Measured |
 |---|---|---|---|
 | `gate` | yes | 10 | 24–33 s, median 26 s |
-| `lean` | yes | 10 | 34–50 s |
+| `lean` (only with the Lean model) | yes | 10 | 34–50 s |
 | `mutants` | once PRs are flowing ([setup](repository-setup.md)) | 15 on a PR, 30 on a push to `main` | 11–37 s (pull requests and pushes to `main`) |
 | `crosshair` | no (`continue-on-error`) | 10 | 11–19 s |
 | `store-integration` | no (its result is in the evidence bundle) | 10 | 32–34 s (Postgres service, squawk, the whole suite) |
@@ -130,10 +131,12 @@ service shell (2026-12-05); a ride that renamed the whole package measured 3 min
 and 2 min 31 s on `main` (study, one run each). `verify-main.yml` runs the same jobs once per
 merge, `mutants` over the push included (30-minute ceiling).
 
-`generated-project` (`.github/workflows/generated-project.yml`) is not a required check, with a
-15-minute ceiling, not measured yet: it makes a project from the commit with Copier and runs that
-project's `uv run python -m tools.gate ci`. It runs on pushes to `main` and on PRs that change what
-Copier reads or the gate checks (`copier.yml`, `*.jinja`, `docs/`, `AGENTS.md`, `tools/`).
+`generated-project`, the template's own workflow (Copier leaves it out of projects), is not a
+required check, with a 15-minute ceiling, not measured yet: it makes two projects from the commit
+with Copier, one with the Lean model and one without (`formal_model`), checks that only the first
+has Lean files, and runs each project's `uv run python -m tools.gate ci`. It runs on pushes to
+`main` and on PRs that change what Copier reads or the gate checks (`copier.yml`, `*.jinja`,
+`docs/`, `specs/`, `verification/`, `tests/`, `AGENTS.md`, `tools/`, `.claude/`, `.github/`).
 
 `mutants` keeps its 15-minute ceiling: a large diff mutates more code, and the measured runs are
 far below 10 minutes.
@@ -161,8 +164,8 @@ describe (study, self-reported):
   `CODEOWNERS`) automatically.
 - Bring it back automatically after N consecutive passes. No source gives N; pick one and write
   it down.
-- Never quarantine critical tests: spec properties, laws, contract scenarios and the Lean oracle
-  test.
+- Never quarantine critical tests: spec properties, laws, contract scenarios and, with the Lean
+  model, the oracle test.
 
 ### Merge queue and revert (recommendations)
 

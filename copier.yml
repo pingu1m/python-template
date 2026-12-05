@@ -4,12 +4,25 @@
 _min_copier_version: "9.19.1"
 _templates_suffix: ".jinja"
 _answers_file: .copier-answers.yml
-# `README.md` and `.github/CODEOWNERS` have a `.jinja` twin: Copier writes the rendered twin and
-# skips the plain file. Never list them here, or the project gets neither. A test keeps CODEOWNERS
-# in step with its twin (tests/tools/test_template_files.py); tidy checks the project README.
+# A line holding only a `{% ... %}` tag renders to nothing, so a twin's conditional blocks leave no
+# blank lines behind.
+_envops:
+  trim_blocks: true
+  lstrip_blocks: true
+# Files with a `.jinja` twin (README.md, .github/CODEOWNERS, .github/workflows/ci.yml,
+# specs/ledger.md, docs/deeper-verification.md, docs/adr/0001-functional-core.md,
+# verification/TRUSTED-BASE.md): Copier writes the rendered twin and skips the plain file. Never list them here, or the project gets neither. A test
+# keeps each twin in step with its plain file (tests/tools/test_template_files.py); tidy checks the
+# project README. The Lean model and everything that only it uses ship with `formal_model` only.
 _exclude:
   - copier.yml
   - .git
+  - .github/workflows/generated-project.yml
+  - "{% if not formal_model %}verification/lean-model{% endif %}"
+  - "{% if not formal_model %}verification/spec-mutants.sh{% endif %}"
+  - "{% if not formal_model %}verification/check-axioms.sh{% endif %}"
+  - "{% if not formal_model %}verification/README.md{% endif %}"
+  - "{% if not formal_model %}tests/core/test_lean_oracle.py{% endif %}"
 
 project_name:
   type: str
@@ -22,3 +35,14 @@ owner:
   help: The GitHub user or team that owns the project, without the leading @
   validator: >-
     {% if not owner or owner.startswith('@') or ' ' in owner %}Give a GitHub user or team, without the @{% endif %}
+
+# Off by default (docs/adr/0002-formal-model-opt-in.md): the always-on spec checks are the laws,
+# the spec-table law and the contract scenarios; the Lean model is worth its upkeep only for some
+# rules.
+formal_model:
+  type: bool
+  help: >-
+    Add a Lean reference model with kernel-checked theorems? Worth it only for rules with an
+    objective, slow-changing spec where a mistake is expensive (money, parsers, crypto). See
+    docs/deeper-verification.md#should-this-be-proved
+  default: false

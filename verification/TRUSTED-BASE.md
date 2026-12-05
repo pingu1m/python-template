@@ -1,8 +1,21 @@
 # Trusted base
 
-Every result here is reported as "proved (or checked) X about Y, trusting Z". This table fills in X,
-Y and Z for each Lean check in this directory, and says what each one leaves out. It is owned with
-the rest of `verification/` (CODEOWNERS): a row changes only when the check it describes changes.
+Every result here is reported as "proved (or checked) X about Y, trusting Z". These tables fill in
+X, Y and Z for each check that ties the code to `specs/ledger.md`, and say what each one leaves out.
+They are owned with the rest of `verification/` (CODEOWNERS): a row changes only when the check it
+describes changes.
+
+## Always on
+
+| Check | What it establishes | About what | What it trusts | What it does not cover |
+|---|---|---|---|---|
+| Spec table, law `decide_matches_the_spec` in `tests/laws.py` | Sampled (Hypothesis, in the gate) and searched (CrossHair, in CI): for every status and command kind tried, `decide_status` returns exactly what `expected` returns, every rejection code included | The shipped Python core: `decide_status` on a `Status` | `expected`, transcribed by hand from the table in `specs/ledger.md` with plain integer arithmetic (if it is wrong, the code is checked against a wrong rule); the generators in `tests/strategies.py`; CrossHair's time box | Inputs Hypothesis never drew and paths CrossHair never reached: searched, not proved; the applied-ids check in `Account.decide`; `evolve` |
+| The other laws in `tests/laws.py` | Sampled and searched as above: conservation of deposits and withdrawals, and every accepted event replays | The shipped Python core | The law statements, which a human reads against `specs/ledger.md`; the generators; CrossHair's time box | As above |
+| Contract scenarios, `contracts/ledger/*.scenario` | Tested: every expected outcome, rejection codes included, by `tests/core/test_contracts.py` and the gate's `replay-check` | The shipped core and the CLI's spelling of outcomes | The scenario files, owner-approved; `parse_scenario` in `src/ledger/shell/recorded.py` | Inputs the files don't contain |
+| Concurrency simulation, `tests/shell/test_simulation.py` | Tested: under the interleavings tried, no command reported applied is lost or stored twice, and every append lands on the history it was decided on | The shell's `handle` over the in-memory store (and Postgres in `store-integration`) | Hypothesis's choice of interleavings; `test_the_simulation_catches_a_store_without_the_length_check`, which shows a broken store fails it | Interleavings never tried; more than two clients |
+| Mutation testing, `tools/gate.py mutants` | Checked: the tests kill every mutant mutmut makes in the changed source files | The tests, not the code | mutmut's mutation operators; the equivalent mutants marked with a reasoned pragma | Mistakes no operator makes |
+
+## The Lean model
 
 | Check | What it establishes | About what | What it trusts | What it does not cover |
 |---|---|---|---|---|
@@ -13,5 +26,4 @@ the rest of `verification/` (CODEOWNERS): a row changes only when the check it d
 | Scenario check, `test_the_lean_model_passes_every_ledger_scenario` | Tested: the compiled model gives every expected outcome in `contracts/ledger/*.scenario` | The compiled oracle (`Main.lean` over the model) | Lean's compiler and runtime; `parse_scenario` in `src/ledger/shell/recorded.py` and `render` in the test, which spell commands; the oracle's `parseLine` and `describe`, which spell outcomes | Inputs the scenario files don't contain |
 | Differential test, `test_python_core_agrees_with_the_lean_model` | Tested: the Python core and the compiled model give the same outcome on 60,000 generated commands (2,000 fresh accounts of 30) | The shipped Python core: `decide`, `evolve` and `describe` in `src/ledger/core` | Everything the scenario check trusts; the generator in `tests/core/test_lean_oracle.py` (its seed, id range and amounts); `describe`, which reduces a rejection to its code | Inputs the generator never makes (amounts above `MAX_MINOR_UNITS`, malformed text: `tests/test_cli.py` covers that boundary); the fields a rejection carries besides its code; the shell, the store, Postgres, HTTP, serialization and concurrency (the simulation in `tests/shell/test_simulation.py` covers concurrency) |
 
-The CrossHair laws in `tests/laws.py` are symbolic search, not proof; their trusted base and limits
-are in `docs/deeper-verification.md`. Nothing here is a proof about Python.
+The CrossHair limits are in `docs/deeper-verification.md`. Nothing here is a proof about Python.

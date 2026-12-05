@@ -21,9 +21,22 @@ PASSING_GATE: dict[str, object] = {"commit": COMMIT, "result": "passed"}
 ALL_JOBS_PASSED = {"gate": "success", "lean": "success", "mutants": "skipped"}
 """Job results for a push to main, where `mutants` doesn't run."""
 
+WITH_THE_MODEL = evidence.REQUIRED_JOBS | {evidence.FORMAL_MODEL_JOB}
+"""The required jobs of a repository that carries the Lean model."""
+
 
 def test_a_passing_gate_and_jobs_make_a_passing_bundle() -> None:
-    assert evidence.bundle_problems(COMMIT, PASSING_GATE, ALL_JOBS_PASSED) == []
+    assert evidence.bundle_problems(COMMIT, PASSING_GATE, ALL_JOBS_PASSED, WITH_THE_MODEL) == []
+
+
+def test_the_lean_job_is_required_only_where_the_model_exists(tmp_path: Path) -> None:
+    assert evidence.required_jobs(tmp_path) == {"gate"}
+    (tmp_path / evidence.FORMAL_MODEL).mkdir(parents=True)
+    assert evidence.required_jobs(tmp_path) == {"gate", "lean"}
+
+
+def test_without_the_model_the_bundle_needs_no_lean_job() -> None:
+    assert evidence.bundle_problems(COMMIT, PASSING_GATE, {"gate": "success"}) == []
 
 
 def test_an_advisory_job_never_fails_the_bundle() -> None:
@@ -65,7 +78,7 @@ def test_an_advisory_job_never_fails_the_bundle() -> None:
 def test_the_bundle_fails_without_full_evidence(
     gate: dict[str, object] | None, jobs: dict[str, str], problem: str
 ) -> None:
-    problems = evidence.bundle_problems(COMMIT, gate, jobs)
+    problems = evidence.bundle_problems(COMMIT, gate, jobs, WITH_THE_MODEL)
     assert any(problem in line for line in problems), problems
 
 
@@ -83,6 +96,14 @@ def test_the_bundle_records_the_gate_file_and_every_job(tmp_path: Path) -> None:
     ]
     gate_record = cast("dict[str, object]", record["gate_evidence"])
     assert gate_record["sha256"] == hashlib.sha256(gate_file.read_bytes()).hexdigest()
+
+
+def test_the_bundle_requires_the_lean_job_where_the_model_exists(tmp_path: Path) -> None:
+    (tmp_path / evidence.FORMAL_MODEL).mkdir(parents=True)
+    gate_file = tmp_path / "gate.json"
+    _ = gate_file.write_text(json.dumps({"change": {"commit": ""}, "result": "passed"}))
+    _, problems = evidence.write_bundle(tmp_path, gate_file, {"gate": "success"})
+    assert problems == ["required job `lean` has no result"]
 
 
 def test_a_missing_gate_file_fails_the_bundle(tmp_path: Path) -> None:

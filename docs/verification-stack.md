@@ -9,7 +9,7 @@ mistake, turn it into a check lower in this list rather than another sentence in
    6  Human ownership   specs/ + contracts/ (owner approves) · CODEOWNERS · PR relation declaration
    5  Agent harness     permissions (deny / ask) · hooks after every edit and before stopping
    4  Behavior evidence unit tests · properties · laws · contracts · simulation · mutation · spec-evidence
-   3  Model and search  Lean model (proved) tied to Python by a differential test · CrossHair over the laws
+   3  Model and search  CrossHair over the laws · opt-in: a Lean model (proved) tied to Python by a differential test
    2  Lints + structure Ruff · Import Linter · tidy · typos · zizmor · licences · pip-audit · gitleaks
    1  Types             basedpyright recommended, no Any · exhaustive match · unions · frozen dataclasses
               ▼  strongest: hardest to get past
@@ -26,9 +26,9 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 |---|---|---|
 | 1. Types | `Any` written or inferred; impossible states (unions); unhandled variants (exhaustive `match`); ids mixed with amounts (`NewType`); ignored error branches (union returns); missing `@override` | Only by a suppression, which needs a reason and fails when unused; `# type: ignore` is switched off |
 | 2. Lints and structure | Bare and broad `except`; security smells (`S`); complexity over 10, more than 5 arguments, 12 branches, 6 returns, 50 statements; missing public docstrings; `print`; relative imports; core imports of the shell, Pydantic or I/O, clock, randomness and network modules; files over 800 lines; suppressions without a reason; assertions that cannot fail; mocks in core tests; to-dos without an issue; commented-out code; change-history comments; undocumented constants; the guard config being removed; invisible zero-width and bidirectional characters; an `AGENTS.md` over 200 lines; known-vulnerable dependencies; licences outside the allow-list; workflow weaknesses such as template injection and persisted credentials (zizmor); committed secrets (gitleaks, CI only); typos | Only by editing the gate config, which is owner-reviewed and denied to the agent |
-| 3. Model and search | A Python outcome that differs from the proved Lean model on the 60,000 generated commands; a law in `tests/laws.py` that fails for some input CrossHair can reach within its time box | Only by weakening the model, a law or the generator, which CODEOWNERS and review catch |
+| 3. Model and search | A law in `tests/laws.py` that fails for some input CrossHair can reach within its time box; with the Lean model, a Python outcome that differs from it on the 60,000 generated commands | Only by weakening the model, a law or the generator, which CODEOWNERS and review catch |
 | 4. Behavior evidence | Broken rules (unit tests); broken laws (properties); changed behavior or error codes (contracts); lost or duplicated commands under concurrency (simulation); tests too weak to notice a mutated line (mutation testing); spec invariants nothing checks (spec-evidence) | Only by weakening tests or specs |
-| 5. Agent harness | Destructive git, `uv publish`, reading `.env`, merging PRs, changing repo settings, editing the gate config or lockfile; asks before dependencies, specs, contracts, laws, the Lean model, `pyproject.toml`, tools or agent config change; lint after every edit; lint, types, tests, imports, tidy and spec-evidence before "done" | Only inside Claude Code; other agents rely on CI |
+| 5. Agent harness | Destructive git, `uv publish`, reading `.env`, merging PRs, changing repo settings, editing the gate config or lockfile; asks before dependencies, specs, contracts, laws, `verification/`, `pyproject.toml`, tools or agent config change; lint after every edit; lint, types, tests, imports, tidy and spec-evidence before "done" | Only inside Claude Code; other agents rely on CI |
 | 6. Human ownership | Behavior changes without the owner: specs and contracts need the owner's approval in the session and CODEOWNERS review on the PR | **Yes, until branch protection is on** (see [repository-setup.md](repository-setup.md)) |
 | 7. Guidance | Steers agents to the right shape first | Yes: advisory |
 
@@ -39,7 +39,7 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 | Every edit (Claude Code hook) | `ruff format`, `ruff check` | well under a second |
 | Agent tries to stop (hook) | Ruff, basedpyright, all tests, Import Linter, tidy, spec-evidence | about 4 s |
 | End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | under 10 s |
-| Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `lean` (model, proofs, witnesses, axioms, spec mutants, scenarios and differential test against the model), `mutants` (PRs, changed files), `crosshair` (non-blocking), then `evidence` (bundles every job's result) | under a minute each |
+| Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `mutants` (PRs, changed files), `crosshair` (non-blocking), `lean` with the Lean model (model, proofs, witnesses, axioms, spec mutants, scenarios and differential test against the model), then `evidence` (bundles every job's result) | under a minute each |
 | Merge | CODEOWNERS review on protected paths; required checks; merge queue | human |
 | After merge (build it, see [trusted-merge.md](trusted-merge.md)) | random audits, deep verification queue, runtime monitors | async |
 
@@ -50,8 +50,8 @@ of change needs.
 
 | Strength | Examples | What it establishes |
 |---|---|---|
-| Kernel-checked proof | The Lean model in `verification/lean-model/` | A theorem about the model, checked by a small trusted kernel, under stated assumptions; nothing about the Python code |
-| Differential test against a proved model | `tests/core/test_lean_oracle.py` in the `lean` job | The Python core agrees with the proved model on every generated input |
+| Kernel-checked proof | The Lean model, opt-in ([deeper-verification.md](deeper-verification.md#the-formal-model-is-opt-in)) | A theorem about the model, checked by a small trusted kernel, under stated assumptions; nothing about the Python code |
+| Differential test against a proved model | The oracle test in the `lean` job, with the Lean model | The Python core agrees with the proved model on every generated input |
 | Solver-backed or bounded proof | Kani, Verus (Rust); Nagini (restricted Python, not wired) | Correctness for all inputs within the tool's model or bounds |
 | Symbolic search | CrossHair | No counterexample on the paths explored in the time box; its own docs say this is not a proof |
 | Executable contract | Contract scenarios | Agreement on the approved examples |
@@ -63,7 +63,7 @@ Report every symbolic or proof outcome as one of `proved`, `bounded-only`, `sear
 `counterexample`, `timeout`, `unsupported` or `skipped`. A timeout is not a pass. Report every
 proof result as "proved X about Y, trusting Z": for example, "proved `deposit_conserves` about the
 Lean model, trusting Lean's kernel and the theorem statement", never "the ledger is proved". The
-trusted base of each Lean check is in
+trusted base of each spec check is in
 [`verification/TRUSTED-BASE.md`](../verification/TRUSTED-BASE.md).
 
 ## The evidence file
@@ -78,8 +78,9 @@ commit, tree, dirty flag, Python and uv versions, the `uv.lock` id, the git ids 
 
 CI's last job, `evidence`, runs after every other job and writes `target/evidence/bundle.json`
 (`python-pr-evidence-bundle/v1-lite`): the SHA-256, commit and result of the gate's file, and the
-result of every job (`gate`, `lean`, `mutants`, `crosshair`). It fails unless the gate's file is
-for the same commit and passed, `gate` and `lean` succeeded, and no other job failed (`crosshair`
+result of every job (`gate`, `mutants`, `crosshair`, and `lean` with the Lean model). It fails
+unless the gate's file is for the same commit and passed, `gate` succeeded (and `lean`, wherever
+the Lean model exists: `required_jobs` in `tools/evidence.py`), and no other job failed (`crosshair`
 is advisory; `mutants` is skipped outside pull requests). CI also writes a CycloneDX SBOM of the locked
 environment (`sbom.cdx.json`), uploads all three files and, on public repositories, signs the bundle
 with GitHub artifact attestations: one for provenance, one carrying the SBOM. A merge controller checks these files
@@ -88,11 +89,11 @@ they grow into.
 
 What the files do not say:
 
-- The bundle records each job's result, not what the job checked: Lean theorem names, mutant
-  counts and CrossHair outcomes stay in the job logs.
-- The `gate` job builds no Lean oracle, so the three oracle tests skip there and its `test` gate
-  still reads `passed`. A skipped test is not a pass: the `lean` job sets `LEDGER_LEAN_ORACLE`,
-  which turns a missing oracle into a failure.
+- The bundle records each job's result, not what the job checked: mutant counts, CrossHair
+  outcomes and Lean theorem names stay in the job logs.
+- With the Lean model, the `gate` job builds no Lean oracle, so the three oracle tests skip there
+  and its `test` gate still reads `passed`. A skipped test is not a pass: the `lean` job sets
+  `LEDGER_LEAN_ORACLE`, which turns a missing oracle into a failure.
 
 ## Known gaps
 
@@ -102,7 +103,7 @@ What the files do not say:
 | No merge controller or lanes yet | [trusted-merge.md](trusted-merge.md) |
 | Hooks are Claude Code only | CI is the gate for every agent |
 | Mutation is scoped per changed module, not per changed line; no coverage gate by design | [test-quality.md](test-quality.md) |
-| No proof covers the Python code: the Lean theorems are about the model, and the differential test ties Python to it on generated inputs only | [deeper-verification.md](deeper-verification.md): a Rust core via PyO3 for a proof about shipped code |
+| No proof covers the Python code: the laws are sampled and searched; the opt-in Lean theorems are about the model, and the differential test ties Python to it on generated inputs only | [deeper-verification.md](deeper-verification.md): a Rust core via PyO3 for a proof about shipped code |
 | The bundle records job results, not per-obligation outcomes (theorems, mutants) | Required CI checks ([repository-setup.md](repository-setup.md)); the full schema in [trusted-merge.md](trusted-merge.md) |
 | Frozen dataclasses and Import Linter can be bypassed at runtime (`object.__setattr__`, `importlib`) | Review; Ruff and tidy flag the usual routes; treat a bypass as a trust-boundary change |
 | Whether types and specs are well designed | Human review of spec changes ([spec-governance.md](spec-governance.md)) |

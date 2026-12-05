@@ -53,8 +53,9 @@ does not change meaning" needs no RFC; official):
 | bug fix | no if the code is wrong; if the spec is wrong it is new behavior | no; a failing test first | machine evidence |
 | new behavior | **yes, a separate spec PR merged first** | yes | spec owner (CODEOWNERS) |
 
-A spec PR changes `specs/` and `contracts/` only (the Lean model in `verification/` changes in the
-implementation PR, owner-approved); the implementation lands in later PRs against the
+A spec PR changes `specs/` and `contracts/` only (the spec table in `tests/laws.py`, and the Lean
+model in `verification/` where the project has one, change in the implementation PR,
+owner-approved); the implementation lands in later PRs against the
 merged spec. The spec PR sets the spec's `**Status:** draft`, so the tests it names that don't
 exist yet are pending rather than failing ([below](#the-spec-package)), and the implementation PR
 sets it to `approved` once that evidence exists. Plans follow [plans/README.md](../plans/README.md). Design decisions that change
@@ -99,6 +100,38 @@ A new domain starts from `specs/_template.md`: requirement ids with EARS lines, 
 interfaces, non-functional rows (each with a number and a check), and a Changes section that lists
 ADDED, MODIFIED and REMOVED requirement ids per version (OpenSpec's delta model; official). Copy the
 formats, not the toolkits (Spec Kit, Kiro, OpenSpec): none publishes outcome evidence.
+
+### Scenarios copied from another repository
+
+When another repository owns a domain this service also implements (another backend, or the Rust
+template's same ledger), copy its scenarios with a lock instead of rewriting them: each file goes
+into `contracts/<domain>/` unchanged, with one lock per file, `contracts/<domain>/<name>.lock.json`,
+holding `source` (the repository), `commit` (a full merged commit id), `path` (the file there) and
+`sha256`. A disagreement is a spec question for that repository's owner, never an edit to the copy;
+update by copying again from a newer merged commit, as an owner-approved PR. The same lock format
+is the frontend template's, for the copies it takes of this repository's files.
+
+```bash
+src=OWNER/stock-api
+domain=inventory
+commit=$(gh api "repos/$src/commits/main" --jq .sha)   # or the merged commit you reviewed
+mkdir -p "contracts/$domain"
+for file in $(gh api "repos/$src/contents/contracts/$domain?ref=$commit" \
+    --jq '.[] | select(.name | endswith(".scenario")) | .path'); do
+  name=$(basename "$file" .scenario)
+  gh api "repos/$src/contents/$file?ref=$commit" -H 'Accept: application/vnd.github.raw' \
+    > "contracts/$domain/$name.scenario"
+  sha=$(shasum -a 256 "contracts/$domain/$name.scenario" | cut -d' ' -f1)
+  printf '{\n  "source": "%s",\n  "commit": "%s",\n  "path": "%s",\n  "sha256": "%s"\n}\n' \
+    "$src" "$commit" "$file" "$sha" > "contracts/$domain/$name.lock.json"
+done
+uv run python -m tools.gate ci
+```
+
+The loop variable is `file`, never `path`: in zsh, `path` is tied to `PATH`, so assigning it breaks
+every command after it. Tidy (`check_copy_locks` in `tools/tidy.py`) hashes every `*.lock.json`
+under `contracts/` against the copy beside it (named like the lock's `path`), so an edited copy
+fails with the commit to copy from again.
 
 ## Two certificates
 

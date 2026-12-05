@@ -6,7 +6,8 @@ map each outcome to a status and the core's stable error code. Run it with
     uvicorn --factory ledger.http.app:app_from_environment
 
 which uses PostgreSQL when `LEDGER_DATABASE_URL` is set (apply `migrations/` first) and an
-in-memory store otherwise, and exports telemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+in-memory store otherwise, exports telemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and
+sends CORS headers only to the browser origins listed in `LEDGER_CORS_ORIGINS`.
 """
 
 import os
@@ -19,6 +20,7 @@ from typing import Annotated, Final, cast, final
 import psycopg
 from fastapi import FastAPI, Path, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from ledger.core import (
@@ -45,6 +47,12 @@ from ledger.shell.telemetry import CommandTelemetry
 
 DATABASE_URL_VARIABLE: Final = "LEDGER_DATABASE_URL"
 """The PostgreSQL connection string; without it the service keeps events in memory."""
+
+CORS_ORIGINS_VARIABLE: Final = "LEDGER_CORS_ORIGINS"
+"""Comma-separated exact browser origins allowed to call the API; unset, no CORS headers at all."""
+
+CORS_METHODS: Final = ("GET", "POST")
+"""The methods the two endpoints use."""
 
 INVALID_REQUEST: Final = "invalid-request"
 """The code for a body or path the boundary refuses, before any command is decided."""
@@ -100,7 +108,20 @@ def app_from_environment(environment: Mapping[str, str] | None = None) -> FastAP
     _ = telemetry.configure(variables)
     url = variables.get(DATABASE_URL_VARIABLE)
     stores = postgres_stores(url) if url else InMemoryStores()
-    return create_app(stores, CommandTelemetry.from_global())
+    app = create_app(stores, CommandTelemetry.from_global())
+    if origins := cors_origins(variables):
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=CORS_METHODS,
+        )
+    return app
+
+
+def cors_origins(variables: Mapping[str, str]) -> list[str]:
+    """The browser origins allowed to call the API: the variable's comma-separated entries."""
+    entries = variables.get(CORS_ORIGINS_VARIABLE, "").split(",")
+    return [entry.strip() for entry in entries if entry.strip()]
 
 
 def create_app(stores: StoreOpener, observed: CommandTelemetry) -> FastAPI:

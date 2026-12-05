@@ -9,6 +9,10 @@ against the oracle. `spec-mutants.sh` checks that deliberately wrong models brea
 spec mutants and runs that test. [TRUSTED-BASE.md](TRUSTED-BASE.md) says what each check proves,
 about what, trusting what.
 
+A project made from the template gets the Lean files here only when it answers Copier's
+`formal_model` question yes; `TRUSTED-BASE.md` ships either way
+([ADR 0002](../docs/adr/0002-formal-model-opt-in.md)).
+
 `lean-model/`, `check-axioms.sh` and `spec-mutants.sh` are byte-for-byte the same as in the Rust
 template (pingu1m/rust-template), so this repository stays self-contained. Both templates implement
 the same spec and the same scenario files; when the spec changes, change the model in both and diff

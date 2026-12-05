@@ -23,8 +23,10 @@ It is a small, working project (an event-sourced example ledger) that already ha
 - **Evidence at several strengths:** unit tests, Hypothesis properties, laws that Hypothesis samples
   and CrossHair searches, the shared contract scenarios, a deterministic concurrency simulation
   (with a test that it catches a broken store), diff-scoped mutation testing, and a Lean model
-  with six kernel-checked theorems that the Python core is differentially tested against (the
-  proofs are about the model; Python is tied to it by testing, not proof).
+  with eight kernel-checked theorems that the Python core is differentially tested against (the
+  proofs are about the model; Python is tied to it by testing, not proof). Projects get the Lean
+  model only when they answer Copier's `formal_model` question yes (default no; see
+  [docs/adr/0002-formal-model-opt-in.md](docs/adr/0002-formal-model-opt-in.md)).
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
   (`recommended`, no `Any`), pytest, Import Linter, typos, tidy (including invisible characters),
   spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit, in under ten
@@ -32,8 +34,8 @@ It is a small, working project (an event-sourced example ledger) that already ha
   gitleaks secret scan.
 - **Evidence files:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
-  policy files. CI's last job bundles that file with the result of every other job (`lean`,
-  `mutants`, `crosshair`) into `bundle.json`; CI signs both with artifact attestations on public
+  policy files. CI's last job bundles that file with the result of every other job (`mutants`,
+  `crosshair`, `lean`) into `bundle.json`; CI signs both with artifact attestations on public
   repositories.
 - **Agent setup:** `AGENTS.md` (short index), `CLAUDE.md` (imports it), `.claude/settings.json`
   (permissions plus hooks: lint after every edit; lint, types, tests, imports, tidy and
@@ -51,8 +53,8 @@ evidence idea. Pick by what you are building:
 
 | You are building | Use | Why |
 |---|---|---|
-| A backend, CLI or library where some rules need a proof about the shipped code | [`rust-template`](https://github.com/pingu1m/rust-template) | Kani proves harnesses over the real code; Lean and Aeneas connect proofs to it |
-| A Python service, data tool or library | `python-template` (this one) | A strongly checked core inside a tested shell; a Lean model tied to the core by differential testing, not proof |
+| A backend, CLI or library where some rules need a proof about the shipped code | [`rust-template`](https://github.com/pingu1m/rust-template) | Kani proves harnesses over the real code; opt-in Lean and Aeneas connect proofs to it |
+| A Python service, data tool or library | `python-template` (this one) | A strongly checked core inside a tested shell; an opt-in Lean model tied to the core by differential testing, not proof |
 | A browser frontend (TypeScript and React) | [`typescript-frontend-template`](https://github.com/pingu1m/typescript-frontend-template) | The same decider core in TypeScript, UI flows as XState machines, Playwright and axe for the browser |
 
 **Backend plus frontend:** use two repositories, one from a backend template and one from the
@@ -88,7 +90,7 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
    [starting-a-new-project checklist](docs/repository-setup.md#starting-a-new-project) lists every
    step and file.
 3. Configure GitHub as described in [docs/repository-setup.md](docs/repository-setup.md): branch
-   protection with the `gate` and `lean` checks, code-owner review, the merge queue, and a
+   protection with the `gate` check (and `lean`, with the Lean model), code-owner review, the merge queue, and a
    separate identity for agents.
 
 ## Commands
@@ -114,8 +116,8 @@ approved contracts can merge on that evidence; a change to the contracts goes to
 
 Python can't prove much on its own, so this template gives a strongly checked core inside a tested
 shell and says so; [`docs/deeper-verification.md`](docs/deeper-verification.md) explains where
-proofs come from: the Lean oracle this template wires, or a Rust core via PyO3 for a proof about
-shipped code.
+proofs come from: the Lean oracle this template wires (opt-in for projects), or a Rust core via
+PyO3 for a proof about shipped code.
 
 ## Not included yet
 

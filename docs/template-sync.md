@@ -1,8 +1,9 @@
 # Template sync
 
-**Status:** built: `copier.yml` makes this repository a Copier template, and the
-`generated-project` CI job (`.github/workflows/generated-project.yml`) generates a project from each
-change to the files Copier reads and runs that project's own gate. **Needs the owner:** tagged
+**Status:** built: `copier.yml` makes this repository a Copier template, and the template's
+`generated-project` CI job (a workflow Copier leaves out of projects) generates two projects, with
+and without the Lean model, from each change to the files Copier reads and runs each project's own
+gate. **Needs the owner:** tagged
 releases (`v0.1.0` first); until a tag exists, create projects from `HEAD` (below) and
 `copier update` has no release to move to.
 
@@ -15,20 +16,22 @@ docs).
 ## What is templated
 
 Only files ending in `.jinja` (`_templates_suffix: ".jinja"`); everything else is copied as it is,
-so this repository stays a runnable, gated project. Two questions:
+so this repository stays a runnable, gated project. Three questions:
 
 | Question | Default | Used in |
 |---|---|---|
 | `project_name` | `python-template` | the README title (`README.md.jinja`) |
-| `owner` | `pingu1m` | every line of *.github/CODEOWNERS.jinja* |
+| `owner` | none (this repository answers `pingu1m`) | every line of *.github/CODEOWNERS.jinja* |
+| `formal_model` | no (this repository answers yes) | whether the project gets the Lean model: the `_exclude` entries in `copier.yml`, the `lean` job in the CI twin, the Lean rows of the spec, the trusted-base table and the deeper-verification page ([why no](deeper-verification.md#the-formal-model-is-opt-in)) |
 
-Each `.jinja` twin renders, with the defaults, to the plain file next to it;
+Each `.jinja` twin renders, with this repository's answers, to the plain file next to it (the plain
+CODEOWNERS also ends with a template-only block the twin leaves out);
 `tests/tools/test_template_files.py` fails when the two drift. Copier writes the rendered twin in
 place of the plain file and leaves out `copier.yml`, so in a project made from the template that
 test skips itself and the twins don't exist. The project README is its own short page, not a copy
 of this repository's README (`tests/tools/test_template_files.py` checks it renders and names no
-example file). `specs/`, the package name and the names made from it (environment variables,
-telemetry, the Lean model) are not templated, so the template stays a runnable project: rename
+example file). Apart from the spec's Lean row, `specs/`, the package name and the names made from it
+(environment variables, telemetry, the Lean model) are not templated, so the template stays a runnable project: rename
 them in one command, `uv run python -m tools.rename_package <name>`, when you start
 ([repository-setup.md](repository-setup.md#starting-a-new-project)).
 
@@ -37,6 +40,9 @@ them in one command, `uv run python -m tools.rename_package <name>`, when you st
 ```bash
 uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/python-template.git my-project
 ```
+
+Copier asks the three questions; answer them on the command line with `--data owner=you --data
+formal_model=false` (or `=true` for the Lean model).
 
 - **The SSH URL, not `gh:pingu1m/python-template`.** Copier expands `gh:` to an HTTPS URL, which
   fails for a private repository unless git has stored HTTPS credentials (`could not read
@@ -52,7 +58,7 @@ uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/py
 
 Then commit the generated project as the first commit on `main`, with `.copier-answers.yml`; never
 edit that file by hand (official: Copier docs). The project passes its own gate untouched: the
-`generated-project` job checks exactly that. The next step is the rename and the bootstrap PR in [repository-setup.md](repository-setup.md#starting-a-new-project).
+template's `generated-project` job checks exactly that, for both answers to `formal_model`. The next step is the rename and the bootstrap PR in [repository-setup.md](repository-setup.md#starting-a-new-project).
 
 ## The monthly update
 
