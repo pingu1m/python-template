@@ -122,7 +122,9 @@ CI's `mutants` job, the template's code has no surviving mutant.
 **2. The spec PR:** add your spec as a new file, named after your domain, from
 `specs/_template.md` with `**Status:** draft`, and your scenarios in `contracts/<domain>/`. A
 draft's evidence that doesn't exist yet is reported as pending, so this PR is green before the
-implementation exists ([spec-governance.md](spec-governance.md#the-spec-package)). Keep the
+implementation exists ([spec-governance.md](spec-governance.md#the-spec-package)). The event
+corpus (`contracts/events/<domain>/`) waits for step 3, with the code that writes it: replay-check
+fails a draft spec that has one. Keep the
 example spec (renamed to `specs/<package>.md`) and its scenarios until step 3: the example's tests
 check against them. No two specs may cite the same test, so the new spec names its own. The example
 holds `specs/<package>.md`, `contracts/<package>/` and `contracts/events/<package>/` until step 3,
