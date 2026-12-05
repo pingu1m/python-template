@@ -99,6 +99,9 @@ self-reported):
 | Merge queue | The gate again, on the PR plus every PR ahead of it | `merge_group`: `gate`, `lean`, `crosshair` |
 | Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: the same jobs; see [Batching and deferred checks](#batching-and-deferred-checks) |
 
+`ci.yml` cancels a superseded run on a PR branch, but never on `main`: every merge gets its own
+post-merge run, so a failure points at one merge and bisection has a finished run on each side.
+
 The suite is small enough to run in full before merge, so nothing is selected yet and the
 post-merge run repeats the gate. The template has no scheduled jobs; deep checks (mutation over
 the whole package, long Hypothesis or CrossHair runs) belong on a schedule, never on the PR path.
