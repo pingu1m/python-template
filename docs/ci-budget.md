@@ -1,7 +1,9 @@
 # CI budget
 
 **Status:** the template's CI runs the gate, the Lean model with its differential test,
-diff-scoped mutation testing and a non-blocking CrossHair job. The budget rules, caching and
+diff-scoped mutation testing, a non-blocking CrossHair job, the Postgres store tests
+(`store-integration`) and the image build (`package`). `verify-main.yml` reruns all of it after
+each merge and moves `verified`. The budget rules, caching and
 deferred-check machinery below apply as volume grows.
 
 ## What the template costs today
@@ -10,11 +12,11 @@ deferred-check machinery below apply as volume grows.
 |---|---|---|
 | Local, every edit (hook) | Ruff format + check | well under a second |
 | Local, before stopping (hook) | Ruff, basedpyright, pytest, Import Linter, tidy, spec-evidence | about 4 s |
-| Local, full gate | 11 gates | about 5 s (format and lint 0.0 s, types 1.0 s, tests 2.8 s, imports, tidy and workflows 0.1 s each, licences 0.3 s, audit 0.2–1.3 s) |
-| Local, mutation on the whole package | 251 mutants, all killed | about 7 s (Apple M4 Pro) |
+| Local, full gate | 13 gates (now with `openapi` and `replay-check`) | about 6 s; tests 3.1 s without a database (the Postgres tests skip), 4.8 s with one |
+| Local, mutation on the whole package | 1,049 mutants, all killed, with a local Postgres | about 18 s (Apple M4 Pro) |
 | Local, CrossHair on the laws | 4 laws | under 1 s |
 | Local, Lean model | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |
-| CI, per job | gate, lean, mutants, crosshair | under a minute each, mostly setup |
+| CI, per job | gate, lean, mutants, crosshair, store-integration, package | under a minute or two each, mostly setup |
 
 Keep it there: no CI job should take more than a few minutes. If one grows, split or scope it
 before adding runners.
@@ -97,10 +99,11 @@ self-reported):
 |---|---|---|
 | Fast pre-merge gate | Selected checks; slow, heavy and flaky tests move off the blocking path | `pull_request`: `gate`, `lean`, `mutants` (changed files only); `crosshair` never blocks |
 | Merge queue | The gate again, on the PR plus every PR ahead of it | `merge_group`: `gate`, `lean`, `crosshair` |
-| Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: the same jobs; see [Batching and deferred checks](#batching-and-deferred-checks) |
+| Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: `verify-main.yml` runs all of `ci.yml` plus `mutants` on the push, then fast-forwards `verified` ([release.md](release.md#the-watermark-last-fully-verified)) |
 
-`ci.yml` cancels a superseded run on a PR branch, but never on `main`: every merge gets its own
-post-merge run, so a failure points at one merge and bisection has a finished run on each side.
+`ci.yml` cancels a superseded run on a PR branch; `verify-main.yml` never cancels: every merge gets
+its own post-merge run, so a failure points at one merge and bisection has a finished run on each
+side.
 
 The suite is small enough to run in full before merge, so nothing is selected yet and the
 post-merge run repeats the gate. The template has no scheduled jobs; deep checks (mutation over

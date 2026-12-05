@@ -1,0 +1,81 @@
+name: verify-main
+
+# Every push to main runs the whole CI workflow (gate, Lean, store integration, image) plus mutation
+# testing of what the push changed. Only when all of it passes does `verified` move to that commit.
+# Deploys take `verified`, never `main` (docs/release.md). Runs are never cancelled or queued:
+# each merge gets its own run, and `verified` only moves forward.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.6"
+  UV_LOCKED: "1"
+
+jobs:
+  ci:
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ledger
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledger" --health-interval 2s --health-timeout 5s
+          --health-retries 30
+    env:
+      LEDGER_TEST_DATABASE_URL: postgresql://ledger:ledger@localhost:5432/ledger
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --locked --group mutation
+      - name: Mutants in the source files this push changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then BEFORE="$(git rev-list --max-parents=0 HEAD)"; fi
+          uv run --group mutation python -m tools.gate mutants "$BEFORE"
+
+  promote:
+    needs: [ci, mutants]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fast-forward refs/heads/verified to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh api "repos/$REPO/git/ref/heads/verified" >/dev/null 2>&1; then
+            status="$(gh api "repos/$REPO/compare/$SHA...verified" --jq .status)"
+            if [ "$status" = ahead ] || [ "$status" = identical ]; then
+              echo "verified already contains $SHA (a later push was verified first)"
+              exit 0
+            fi
+            gh api --method PATCH "repos/$REPO/git/refs/heads/verified" -f sha="$SHA" -F force=false
+          else
+            gh api --method POST "repos/$REPO/git/refs" -f ref=refs/heads/verified -f sha="$SHA"
+          fi

@@ -1,5 +1,6 @@
 """The gate's own checks: each rule fires on a bad example and stays quiet on a good one."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,10 @@ def test_tidy_rejects(source: str, problem: str) -> None:
         pytest.param("# The store is append-only, so a retry can't reorder events.\n", id="prose"),
         pytest.param("# fallthrough\n", id="single word"),
         pytest.param("x = 1  # noqa: E501 -- a URL that can't be split\n", id="noqa with reason"),
+        pytest.param(
+            "x = y._z  # pyright: ignore[reportPrivateUsage] -- no public getter\n",
+            id="pyright line ignore with reason",
+        ),
         pytest.param(f"# {MARK}(#12): drop once the store is persistent\n", id="to-do with issue"),
         pytest.param('LIMIT = 3\n"""Why three."""\n', id="documented constant"),
         pytest.param('"""# x = 1 is only text in a docstring."""\n', id="docstring"),
@@ -237,3 +242,79 @@ def test_tidy_rejects_a_doc_naming_a_missing_path(tmp_path: Path) -> None:
         "AGENTS.md: `src/gone.py` does not exist; fix or drop the reference",
         "docs/a.md: `docs/missing.md` does not exist; fix or drop the reference",
     ]
+
+
+def _git(root: Path, *args: str) -> None:
+    _ = subprocess.run(  # noqa: S603 -- git on a temporary repository the test builds
+        ["git", *args],  # noqa: S607 -- git from PATH, as the tidy check itself runs it
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+def _repo_with_history(root: Path) -> Path:
+    """A git repository whose `main` holds one migration and one corpus file with its state."""
+    _git(root, "init", "--quiet", "--initial-branch=main")
+    _git(root, "config", "user.email", "test@example.invalid")
+    _git(root, "config", "user.name", "test")
+    (root / "migrations").mkdir()
+    _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE a ();\n")
+    corpus = root / "contracts" / "events" / "v1"
+    corpus.mkdir(parents=True)
+    _ = (corpus / "0001.json").write_text("{}\n")
+    _ = (corpus / "expected-state.json").write_text('{"0001.json": {"balance": 1}}\n')
+    _git(root, "add", "--all")
+    _git(root, "commit", "--quiet", "--message", "base")
+    return root
+
+
+def test_append_only_accepts_new_files_and_new_expected_keys(tmp_path: Path) -> None:
+    root = _repo_with_history(tmp_path)
+    _ = (root / "migrations" / "0002.sql").write_text("CREATE TABLE b ();\n")
+    _ = (root / "contracts" / "events" / "v1" / "0002.json").write_text("{}\n")
+    state = '{"0001.json": {"balance": 1}, "0002.json": {"balance": 2}}\n'
+    _ = (root / "contracts" / "events" / "v1" / "expected-state.json").write_text(state)
+    assert tidy.check_append_only(root, "main") == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param("edit-migration", id="edited migration"),
+        pytest.param("delete-corpus", id="deleted corpus file"),
+        pytest.param("rename-migration", id="renamed migration"),
+        pytest.param("change-expected", id="changed expected state"),
+        pytest.param("drop-expected", id="dropped expected state"),
+    ],
+)
+def test_append_only_rejects_changes_to_existing_files(tmp_path: Path, change: str) -> None:
+    root = _repo_with_history(tmp_path)
+    corpus = root / "contracts" / "events" / "v1"
+    match change:
+        case "edit-migration":
+            _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE c ();\n")
+        case "delete-corpus":
+            (corpus / "0001.json").unlink()
+        case "rename-migration":
+            _ = (root / "migrations" / "0001.sql").rename(root / "migrations" / "0009.sql")
+        case "change-expected":
+            _ = (corpus / "expected-state.json").write_text('{"0001.json": {"balance": 9}}\n')
+        case _:
+            _ = (corpus / "expected-state.json").write_text("not json\n")
+    problems = tidy.check_append_only(root, "main")
+    assert problems, change
+    assert all("append-only" in problem or "only gains keys" in problem for problem in problems)
+
+
+def test_append_only_without_a_base_fails_only_in_ci(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo_with_history(tmp_path)
+    monkeypatch.delenv("CI", raising=False)
+    assert tidy.check_append_only(root, "no-such-branch") == []
+    monkeypatch.setenv("CI", "true")
+    assert tidy.check_append_only(root, "no-such-branch") == [
+        "append-only: no merge base with `no-such-branch`"
+    ]
+    assert tidy.check_append_only(tmp_path / "migrations", "main") == []

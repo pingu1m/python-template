@@ -4,12 +4,15 @@ A Hypothesis state machine picks which client takes the next step: submit a comm
 history, or decide on the loaded state and try to append. Every interleaving is reproducible from
 Hypothesis's seed, with no threads and no timing. The invariants are the ones concurrency bugs
 break: the stored history replays, every command a client was told was applied is stored, and no
-command is stored twice.
+command is stored twice. The same machine runs against the in-memory store in the gate and against
+PostgreSQL where a database is configured (`tests/postgres.py`).
 """
 
+import itertools
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import override
 
+import psycopg
 import pytest
 from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
@@ -32,6 +35,7 @@ from ledger.core import (
     replay,
 )
 from ledger.shell import Conflict, EventStore, InMemoryEventStore
+from ledger.shell.pg_store import PgEventStore
 from tests.strategies import command_kinds
 
 CLIENTS = st.sampled_from([0, 1])
@@ -44,6 +48,9 @@ SIMULATION = settings(
     max_examples=200, stateful_step_count=40, suppress_health_check=[HealthCheck.too_slow]
 )
 """Enough interleavings to find the lost-update races below in well under a second each."""
+
+ON_POSTGRES = settings(SIMULATION, max_examples=50)
+"""Fewer interleavings against PostgreSQL, where every step is a round trip: about two seconds."""
 
 
 @dataclass
@@ -73,14 +80,16 @@ class StoreWithoutLengthCheck:
 class ConcurrentClients(RuleBasedStateMachine):
     """Two clients sharing one store, each retrying a conflicted command with the same id."""
 
-    store_type: ClassVar[type[EventStore]] = InMemoryEventStore
-
     def __init__(self) -> None:
         super().__init__()
-        self.store: EventStore = self.store_type()
+        self.store: EventStore = self.new_store()
         self.clients: list[Client] = []
         self.reported: list[CommandId] = []
         self.issued: int = 0
+
+    def new_store(self) -> EventStore:
+        """The store the clients share; a subclass swaps in another implementation."""
+        return InMemoryEventStore()
 
     @initialize(first=WORK, second=WORK)
     def start(self, first: list[CommandKind], second: list[CommandKind]) -> None:
@@ -132,10 +141,26 @@ def test_concurrent_clients_never_lose_or_duplicate_commands() -> None:
 class AgainstStoreWithoutLengthCheck(ConcurrentClients):
     """The same clients, against a store that lets stale writes through."""
 
-    store_type: ClassVar[type[EventStore]] = StoreWithoutLengthCheck
+    @override
+    def new_store(self) -> EventStore:
+        return StoreWithoutLengthCheck()
 
 
 def test_the_simulation_catches_a_store_without_the_length_check() -> None:
     caught = settings(SIMULATION, derandomize=True, database=None, print_blob=False)
     with pytest.raises(AssertionError):
         run_state_machine_as_test(AgainstStoreWithoutLengthCheck, settings=caught)
+
+
+def test_concurrent_clients_on_postgres_never_lose_or_duplicate_commands(database_url: str) -> None:
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        streams = itertools.count()
+
+        class OnPostgres(ConcurrentClients):
+            """The same clients, each example on a new PostgreSQL stream."""
+
+            @override
+            def new_store(self) -> EventStore:
+                return PgEventStore(connection, f"account-{next(streams)}")
+
+        run_state_machine_as_test(OnPostgres, settings=ON_POSTGRES)

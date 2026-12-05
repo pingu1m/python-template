@@ -44,6 +44,8 @@ POLICY_PATHS = [
     ".cursor",
     ".vscode",
     "renovate.json",
+    "migrations",
+    "copier.yml",
 ]
 """Human-owned paths whose exact content the evidence records; an absent path records ""."""
 

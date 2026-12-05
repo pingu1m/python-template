@@ -1,10 +1,14 @@
 # Persistence and data
 
-**Status:** not built. The store is an in-memory `EventStore` behind a `Protocol`
-(`src/ledger/shell/store.py`), with optimistic concurrency and a concurrency simulation. Everything
-below is the **recommended next step**. Its paths (`migrations/`, *contracts/events/*,
-*contracts/api/*, the upcaster module) join the lane-D list when they are created. Where the parts
-that are not event-sourced go: [ARCHITECTURE.md](../ARCHITECTURE.md#where-non-event-sourced-code-goes).
+**Status:** built: a PostgreSQL store (`src/ledger/shell/pg_store.py`) behind the same `EventStore`
+Protocol as the in-memory one, one migration (`migrations/0001_events.sql`), event versions with a
+pure upcaster (`src/ledger/core/upcast.py`), a golden corpus (`contracts/events/ledger/v1/`), the
+account summary projection with its checkpoint, one store-law suite for both stores, and the
+`store-integration` CI job. **Next step, not built:** backups and the restore drill, the API
+fixture set, oasdiff, and the `no-pii-in-events` check. The new paths (`migrations/`,
+`contracts/events/`, `contracts/api/`, `src/ledger/core/upcast.py`) are lane D
+([trusted-merge.md](trusted-merge.md#lane-d-paths)). Where the parts that are not event-sourced go:
+[ARCHITECTURE.md](../ARCHITECTURE.md#where-non-event-sourced-code-goes).
 
 Evidence caveat: the only empirical study of event-sourced systems (Overeem et al., 2021) covers 19
 systems on .NET, JVM, PHP, Ruby, Go and Scala; none in Python, Rust or Node, and nothing newer
@@ -12,17 +16,20 @@ systems on .NET, JVM, PHP, Ruby, Go and Scala; none in Python, Rust or Node, and
 
 ## The store
 
-- **Postgres, behind the existing `EventStore` Protocol, with a hand-written adapter**
-  (`pg_store.py` in the shell, psycopg 3.3). Don't adopt an event-sourcing framework (`eventsourcing`,
-  Emmett, KurrentDB) as the default: the core is already a decider, and a framework would replace
-  the shape this template teaches (opinion). List them as "when you outgrow the adapter".
-- **Schema:** one `events` table with `global_position` (identity), `transaction_id xid8 DEFAULT
-  pg_current_xact_id()`, `stream_id`, `stream_version`, `event_type`, `event_version`, `payload
-  jsonb`, `recorded_at`, and `UNIQUE (stream_id, stream_version)`; an index on
-  `(transaction_id, global_position)`.
-- **Append:** insert with `stream_version = expected + i` in one transaction. A unique violation
-  (SQLSTATE `23505`) maps to today's `Conflict`, so `append(expected, events)` keeps its meaning.
-  Command-id idempotency stays in the pure core.
+- **Postgres, behind the `EventStore` Protocol, with a hand-written adapter**: `PgEventStore` in
+  `src/ledger/shell/pg_store.py`, psycopg 3.3. One instance is one account's stream. No
+  event-sourcing framework (`eventsourcing`, Emmett, KurrentDB): the core is already a decider, and
+  a framework would replace the shape this template teaches (opinion). They are the options for
+  when you outgrow the adapter.
+- **Schema** (`migrations/0001_events.sql`): one `events` table with `global_position` (identity),
+  `transaction_id xid8 DEFAULT pg_current_xact_id()`, `stream_id`, `stream_version`, `event_type`,
+  `event_version`, `payload jsonb`, `recorded_at`, and `UNIQUE (stream_id, stream_version)`; an
+  index on `(transaction_id, global_position)`.
+- **Append:** in one transaction, check the stream's length, then insert with
+  `stream_version = expected + i`. A concurrent writer that inserts the same version first makes
+  the insert fail with a unique violation (SQLSTATE `23505`), which maps to the same `Conflict` the
+  in-memory store returns, so `append(expected, events)` keeps its meaning. Command-id idempotency
+  stays in the pure core.
 - **SQLite** only for a single-process service: one writer at a time, and WAL does not work over a
   network filesystem (official).
 
@@ -35,6 +42,9 @@ up" while committed events were unprojected (official, maintainer thread).
 
 **Rule:** projections read in `(transaction_id, global_position)` order and only rows with
 `transaction_id < pg_snapshot_xmin(pg_current_snapshot())` (guideline: Dudycz, Emmett's author).
+`catch_up_summaries` does exactly this, and
+`test_the_projection_never_skips_an_event_that_commits_late` holds one transaction open while a
+later one commits to show it.
 The simpler alternative, a table lock on insert as the `eventsourcing` library does, serialises
 writers (official).
 
@@ -43,10 +53,11 @@ writers (official).
 Start with a weak schema plus an explicit version, then pure upcasters: the study's advice, and
 what 11 and 12 of its 25 engineers used (study).
 
-- The stored envelope gets `event_version` (an int, starting at 1) beside `event_type`; domain
+- The stored envelope carries `event_version` (an int, starting at 1) beside `event_type`; domain
   events stay unversioned.
-- Upcasting is one pure, total function in the core (a `ledger/core/upcast.py` module) from a
-  stored event to the current domain event or an error.
+- `src/ledger/core/upcast.py` holds `encode` (domain event to the current stored form) and
+  `upcast` (any known stored version to the domain event, or `UnreadableEvent`): pure and total.
+  Payload fields a reader doesn't know are ignored, so a newer writer's additions don't break it.
 - In-place changes are additions with defaults only; never rename (guideline: Young). A rename or
   removal is a new `event_version` with an upcaster (official: `eventsourcing`'s
   `upcast_vX_vY`).
@@ -58,36 +69,43 @@ what 11 and 12 of its 25 engineers used (study).
 ## The golden corpus
 
 A frozen set of old events every version must still read: `contracts/events/ledger/v1/*.json`,
-shared with the sibling templates, plus one `expected-state.json`. Tests: every corpus file
-upcasts and the replayed state equals the expected state; `upcast(encode(e)) == e` as a property;
-and a tidy check that fails if an existing corpus file is modified or deleted
-(`git diff --diff-filter=MD` against `main`). Spec: an `old-events-replay` invariant naming those
-tests, added by the owner.
+one stream per file, in the format the sibling templates share, plus one `expected-state.json`.
+Tests: every corpus file upcasts and the replayed state and summary equal the expected ones
+(`tests/shell/test_corpus.py`); `upcast(encode(e)) == e` as a property
+(`tests/core/test_upcast.py`); and a tidy check that fails if an existing corpus file is modified or
+deleted (`git diff --diff-filter=MD` against the merge base with `origin/main`;
+`expected-state.json` may only gain keys). `replay-check` also runs on the corpus in the gate.
+Spec: an `old-events-replay` invariant naming those tests is for the owner to add.
 
 ## Projections
 
 Delivery is at-least-once, so handlers are idempotent; the checkpoint is written **in the same
-transaction** as the read-model rows (official: Marten). Rebuilding projections is the top
-operational pain the study reports (10 engineers; study), so each projection rebuilds alone:
-truncate its tables and checkpoint, then catch up. `summary.py` already has this shape: a separate
-fold with its own position. Lag = head position minus checkpoint.
+transaction** as the read-model rows (official: Marten). `catch_up_summaries` folds new events into
+`account_summaries` through the core's `project`, skips any event at or below a summary's own
+position, and moves the `projection_checkpoints` row in the same transaction. Rebuilding
+projections is the top operational pain the study reports (10 engineers; study), so each
+projection rebuilds alone: truncate its tables and reset its checkpoint, then catch up. Lag = head
+`(transaction_id, global_position)` minus the checkpoint; not exposed as a metric yet.
 
 ## Migrations
 
-- Alembic for relational tables, with `alembic check` in the gate (it fails when a new revision
-  would be generated). Autogenerate emits a rename as drop plus add; review renames by hand
-  (official). Keep the `events` table in plain SQL.
-- `squawk` on every new `.sql` file, with `require-timeout-settings` (`lock_timeout` and
-  `statement_timeout` before DDL) (official).
+- Plain SQL files in `migrations/`, applied in file-name order, each in one transaction
+  (`psql -v ON_ERROR_STOP=1 --single-transaction -f`, or your deploy tool). No Alembic: there are
+  no ORM-modelled tables. Forward only: roll back by rolling forward.
+- `squawk --assume-in-transaction` checks every migration in the `store-integration` job. Each
+  file sets `lock_timeout` and `statement_timeout` before its DDL, so a migration waiting on a
+  lock fails fast instead of queueing every query behind it (official: PostgreSQL docs).
 - **Expand and contract** (guideline: Fowler): one PR is an expand or a contract, never both; a
   contract PR names its expand PR and merges after one deploy of it. Migration files are
-  append-only, enforced like the corpus.
-- A store-integration job applies every migration to a fresh Postgres container
-  (`testcontainers[postgres]`) and runs one store-law suite against both the in-memory and the
-  Postgres store: append then load in order; a stale expected version conflicts and writes nothing;
-  two concurrent appends, exactly one wins; reading by `(transaction_id, position)` never skips an
-  out-of-order commit. The existing concurrency simulation runs against both. A new required job,
-  so it needs the owner and a row in [ci-budget.md](ci-budget.md).
+  append-only, enforced by tidy like the corpus.
+- The `store-integration` CI job starts a Postgres service container, applies every migration to a
+  fresh schema per test (`tests/postgres.py`) and runs one store-law suite against both stores
+  (`tests/shell/test_store_laws.py`): append then load in order; a stale or future expected length
+  conflicts and writes nothing; two writers at the same length, exactly one wins. On top of that,
+  for PostgreSQL only (`tests/shell/test_pg_store.py`): a colliding insert held open by another
+  transaction maps to `Conflict`, and the projection never skips an out-of-order commit. The
+  concurrency simulation runs against both stores. The gate skips the PostgreSQL tests (a skip is
+  not a pass); the job is not a required check yet ([ci-budget.md](ci-budget.md)).
 
 ## Backup and restore
 
@@ -107,11 +125,14 @@ suggestion, not evidence-backed (opinion).
 
 ## API contract
 
-An HTTP shell with FastAPI (`separate_input_output_schemas=False`, so one schema per model reaches
-TypeScript) generating *contracts/api/ledger.openapi.json*. The gate regenerates it and fails on a
-diff, then runs oasdiff's breaking-change check against `main` (check the CLI flag first; it was not
-confirmed). A breaking change is lane D. The TypeScript template generates its types from that file
-with `openapi-typescript` pinned to 7.13.0, which is in maintenance mode (official); orval is the
-replacement path. A shared fixture set (*contracts/api/fixtures/*: integers over 2^53, missing
-against null, unknown enum values, timestamps, error shapes) that the backend serves and the
-frontend parses. No protobuf until there is service-to-service RPC.
+The HTTP shell (`src/ledger/http/`, FastAPI with `separate_input_output_schemas=False`, so one
+schema per model reaches TypeScript) generates `contracts/api/ledger.openapi.json`: one command
+endpoint (`POST /accounts/{account_id}/commands`) and one read endpoint
+(`GET /accounts/{account_id}`), errors as an `ErrorBody` with the core's stable `code`. The gate
+regenerates the file (`openapi`) and fails on any difference. The Rust template serves the same
+contract; the TypeScript template generates its types from this file with `openapi-typescript`
+pinned to 7.13.0, which is in maintenance mode (official); orval is the replacement path. A change
+to the file is lane D. **Not built:** oasdiff's breaking-change check against `main` (check the CLI
+flag first; it was not confirmed) and a shared fixture set (*contracts/api/fixtures/*: integers
+over 2^53, missing against null, unknown enum values, timestamps, error shapes). No protobuf until
+there is service-to-service RPC.

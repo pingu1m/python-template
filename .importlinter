@@ -15,11 +15,13 @@
 root_package = ledger
 include_external_packages = True
 
+# The entry points (the CLI, the HTTP service, replay-check) sit side by side and never import each
+# other; all of them sit on the shell, which sits on the core.
 [importlinter:contract:layers]
-name = Layers: cli on shell on core
+name = Layers: entry points on shell on core
 type = layers
 layers =
-    ledger.cli
+    ledger.cli | ledger.http | ledger.replay_check
     ledger.shell
     ledger.core
 
@@ -30,6 +32,11 @@ source_modules =
     ledger.core
 forbidden_modules =
     pydantic
+    fastapi
+    starlette
+    uvicorn
+    psycopg
+    opentelemetry
     asyncio
     builtins
     concurrent

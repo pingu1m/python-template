@@ -13,4 +13,6 @@ a form the machine can check.
 
 | Contract | Spec | Checked by |
 |---|---|---|
-| `ledger/*.scenario` | `specs/ledger.md` | `tests/core/test_contracts.py` |
+| `ledger/*.scenario` | `specs/ledger.md` | `tests/core/test_contracts.py`, `replay-check` in the gate |
+| `api/ledger.openapi.json` | the HTTP shell (`src/ledger/http`) | the `openapi` gate: the served document must equal this file |
+| `events/ledger/v1/*.json` | the stored event format ([events/README.md](events/README.md)) | `tests/shell/test_corpus.py`, `replay-check` in the gate; append-only (tidy) |

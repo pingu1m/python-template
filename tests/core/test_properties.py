@@ -1,13 +1,15 @@
 """Property tests: the invariants in `specs/ledger.md`, checked over generated inputs.
 
 These are sampled evidence, not proofs: Hypothesis found no counterexample in the examples tried.
-The per-command laws live in `tests/laws.py`, where CrossHair also searches them symbolically.
+The per-command laws live in `tests/laws.py`, where CrossHair also searches them symbolically. The
+history invariants are `ledger.core.invariants` predicates, which `replay-check` runs on real data.
 """
 
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ledger.core import AccountClosed, Command, Deposited, Withdrew, decide, replay
+from ledger.core import Command, decide, replay
+from ledger.core.invariants import conserves_value, nothing_follows_a_close
 from tests import laws
 from tests.strategies import balance_and_amount, histories, run
 
@@ -27,10 +29,7 @@ def test_replaying_the_log_reproduces_the_state(commands: list[Command]) -> None
 @given(histories())
 def test_balance_is_deposits_minus_withdrawals(commands: list[Command]) -> None:
     account, log = run(commands)
-    deposited = sum(e.amount.minor_units for e in log if isinstance(e, Deposited))
-    withdrawn = sum(e.amount.minor_units for e in log if isinstance(e, Withdrew))
-    assert withdrawn <= deposited
-    assert account.balance().minor_units == deposited - withdrawn
+    assert conserves_value(account, log)
 
 
 @given(histories())
@@ -45,8 +44,7 @@ def test_retrying_an_applied_command_is_a_no_op(commands: list[Command]) -> None
 @given(histories())
 def test_nothing_follows_a_close(commands: list[Command]) -> None:
     _, log = run(commands)
-    closes = [index for index, event in enumerate(log) if isinstance(event, AccountClosed)]
-    assert closes in ([], [len(log) - 1])
+    assert nothing_follows_a_close(log)
 
 
 @given(balance_and_amount())

@@ -6,15 +6,18 @@ advisory.
 
 ## Checklist for a new project
 
-1. **Create from the template:** *Use this template → Create a new repository*.
-2. **Set ownership:** `name` and `description` in `pyproject.toml`, the owner in
-   `.github/CODEOWNERS` and `specs/`.
+1. **Create from the template with Copier**, not GitHub's template button, so the project can
+   receive template updates: `uvx copier==9.19.1 copy gh:pingu1m/python-template my-project`
+   ([template-sync.md](template-sync.md)). It asks for `project_name` and `owner` and fills in the
+   `CODEOWNERS` and README name lines.
+2. **Set ownership:** `name` and `description` in `pyproject.toml`, and the owner in `specs/`.
 3. **Replace the ledger** with your domain: follow [Starting a new project](#starting-a-new-project)
    below.
 4. **Branch protection on `main`** (a ruleset):
    - Require a pull request before merging.
-   - Require status checks: `gate` and `lean` (add `mutants` once PRs are flowing). Leave
-     `crosshair` and `evidence` optional. The oracle tests skip in the `gate` job, so `lean` must
+   - Require status checks: `gate` and `lean` (add `mutants` once PRs are flowing, and
+     `store-integration` once its run time is known). Leave `crosshair`, `package` and `evidence`
+     optional. The oracle tests skip in the `gate` job, so `lean` must
      be a required check of its own: a skipped oracle test is not a pass. The `evidence` job's
      `bundle.json` records every job's result, but nothing reads it before merge until a merge
      controller exists, so the required checks are what blocks a merge.
@@ -53,6 +56,9 @@ advisory.
     `relation:same-contract`, `relation:bug-fix`, `relation:new-behavior`, `lane-d`, `dependencies`.
 12. **Agent spend limits:** a per-member or per-bot spend limit and cost export
     ([agent-cost.md](agent-cost.md#guardrails)).
+13. **Protect the `verified` branch** with a ruleset: block force pushes and deletion, and allow
+    updates only from GitHub Actions, so only `verify-main.yml` moves it. Deploys read `verified`,
+    never `main` ([release.md](release.md#the-watermark-last-fully-verified)).
 
 ## Starting a new project
 
@@ -60,8 +66,9 @@ Everything below encodes the example ledger. Replace each item or delete it; kee
 
 | What | Where | What to do |
 |---|---|---|
-| The domain code | `src/ledger/` (`core/`, `shell/`, `cli.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
-| The tests | `tests/core/`, `tests/shell/`, `tests/test_cli.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation if your shell has concurrency |
+| The domain code | `src/ledger/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
+| The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency |
+| The store schema, corpus and API contract | `migrations/`, `contracts/events/ledger/`, `contracts/api/ledger.openapi.json` | Replace the ledger's migration and corpus with your own in the first commit, before anything is on `main` (after that, tidy keeps them append-only); regenerate the contract with `uv run python -m ledger.http.openapi --write contracts/api/ledger.openapi.json` |
 | The spec | `specs/ledger.md` | Write `specs/<domain>.md` with an owner, a version and an invariant table |
 | The contract scenarios | `contracts/ledger/basic.scenario`, run by `tests/core/test_contracts.py` | Write your own scenarios; they are shared with sibling repos only if the domain is |
 | The Lean model and oracle | `verification/lean-model/`, `tests/core/test_lean_oracle.py`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below) |

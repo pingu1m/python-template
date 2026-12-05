@@ -6,7 +6,13 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi>=0.165.0,<0.166",
+    "opentelemetry-api>=1.45.2,<2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2,<2",
+    "opentelemetry-sdk>=1.45.2,<2",
+    "psycopg[binary]>=3.3.9,<3.4",
     "pydantic>=2.14.4,<3",
+    "uvicorn>=0.54.0,<0.55",
 ]
 
 [project.scripts]
@@ -19,6 +25,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "basedpyright==1.40.2",
+    "httpx2==2.16.2",
     "hypothesis==6.170.17",
     "import-linter==2.17",
     "pip-audit==2.10.1",
@@ -46,5 +53,11 @@ filterwarnings = ["error"]
 # CI runs mutmut on the files a pull request changes (see .github/workflows/ci.yml).
 source_paths = ["src/ledger/"]
 # The tests of src/; tests/tools checks the repository layout, which mutmut's copy lacks.
-pytest_add_cli_args_test_selection = ["tests/core", "tests/shell", "tests/test_cli.py"]
-also_copy = ["contracts/"]
+pytest_add_cli_args_test_selection = [
+    "tests/core",
+    "tests/shell",
+    "tests/http",
+    "tests/test_cli.py",
+    "tests/test_replay_check.py",
+]
+also_copy = ["contracts/", "migrations/", "specs/"]

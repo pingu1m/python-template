@@ -1,7 +1,8 @@
 # Upgrade cadence
 
-**Status:** the cooldown (`uv.toml`), the Renovate policy (`renovate.json`) and the action pins are
-in the template. Template updates for projects built from it are not built (below).
+**Status:** the cooldown (`uv.toml`), the Renovate policy (`renovate.json`), the action pins and
+`copier.yml` are in the template. Tagged template releases are not: the owner tags `v0.1.0` first
+([template-sync.md](template-sync.md)).
 
 | What | Rule | Why |
 |---|---|---|
@@ -10,15 +11,15 @@ in the template. Template updates for projects built from it are not built (belo
 | Python | Adopt a new feature release (each October) once every dependency supports it, by the following March; drop a version when its bugfix window ends (2 years) | official: PEP 602 |
 | uv | Bump the pinned minor (`uv.toml` `required-version`, `UV_VERSION` in CI) on purpose, in its own lane-D PR; uv's CycloneDX export is a preview feature that can change with it | The lockfile format follows uv's minor version |
 | GitHub Actions | Pinned to commit SHAs; Renovate bumps them weekly as one group, never automerged; the same release in all three templates | A tag can move; a SHA can't |
-| The template itself | Tag a release at least monthly (not built; see below) | Big update PRs go stale (study, self-reported) |
+| The template itself | Tag a release at least monthly (no tag yet; see below) | Big update PRs go stale (study, self-reported) |
 
-## Keeping projects in step with the template (not built)
+## Keeping projects in step with the template
 
 A repository created with GitHub's "Use this template" starts as one commit with unrelated history,
-so it can never merge template updates (official). **Recommended next step:** make each template a
-Copier template with tagged releases. `copier update` regenerates the old and new template
-versions, re-applies the project's own changes and writes conflicts inline (official). A monthly
-scheduled workflow in each project runs `copier check-update` and opens an update PR. One team runs
+so it can never merge template updates (official). This template is a Copier template
+(`copier.yml`): `copier update` regenerates the old and new template versions, re-applies the
+project's own changes and writes conflicts inline (official). Each project runs the monthly update
+in [template-sync.md](template-sync.md) and opens one update PR. Tagged releases are still to come. One team runs
 about 190 repositories on one Copier template this way and found that update PRs that take real
 work "just become stale", with pinned actions that the update bot also bumps as the larger conflict
 source (study, self-reported): tag often, and let the template and Renovate share one preset.

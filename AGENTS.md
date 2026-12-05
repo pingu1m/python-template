@@ -56,6 +56,9 @@ uv run lint-imports                       # architecture contracts
 | change a ledger rule | it's a spec change: update `specs/`, `contracts/` and `verification/lean-model` (all owner-approved) first |
 | change `src/ledger/shell` | `uv run pytest tests/shell` (includes the concurrency simulation) |
 | finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants main` (CI runs it on PRs) |
+| change `src/ledger/shell/pg_store.py` or `migrations/` | `LEDGER_TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` (the `store-integration` job runs it on Postgres) |
+| change `src/ledger/http` | `uv run python -m ledger.http.openapi --write contracts/api/ledger.openapi.json` (owner-approved), then the gate |
+| change an event or its encoding | add an upcast and a corpus file in `contracts/events/`; never edit an old one |
 | add a module | keep it in a layer of `.importlinter` and add it to the codemap in `ARCHITECTURE.md` |
 | need a new dependency | **stop and ask**: propose the package, its PyPI link and why the standard library or existing deps don't do |
 
@@ -77,7 +80,7 @@ Every PR says which one it is (the PR template asks):
 - Types: basedpyright `recommended` (every rule, warnings fail) with `reportAny` and
   `reportExplicitAny`: no `Any`, written or inferred. Exhaustive `match` is required.
 - Architecture: `.importlinter`. `ledger.core` imports nothing from the shell, the CLI, Pydantic,
-  or any I/O, clock, randomness, OS or network module; layers go cli → shell → core.
+  or any I/O, clock, randomness, OS or network module; layers go cli, http and replay-check → shell → core.
 - Spec evidence: every invariant row in `specs/*.md` names a test, law or contract that exists, and
   every spec has `replay-matches`.
 - Tidy (`tools/tidy.py`): files ≤ 800 lines; suppressions give a reason; to-dos name an issue; no
@@ -143,6 +146,9 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
 - `contracts/` and `specs/`: draft changes only for **new behavior**, and only after the owner
   approves the edit (the session asks). A failing contract means the code changed behavior; fix the
   code, don't edit the contract.
+- Stored data and the API: `migrations/`, `contracts/api/`, `contracts/events/`,
+  `src/ledger/core/upcast.py` and `copier.yml`. Migrations and the event corpus are append-only
+  (tidy checks it); edits ask the owner first.
 - Dependencies and gates: `pyproject.toml`, `tools/`, `.claude/`, and the skill evals in `evals/`.
   Edits ask the owner first; so do `uv add`, `uv lock` and `uv remove`.
 - The laws and the proved model: `tests/laws.py` and `verification/`. Edits ask the owner first.

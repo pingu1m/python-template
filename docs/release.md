@@ -1,9 +1,11 @@
 # Release and deploy
 
-**Status:** not built. The template ships no artifact and deploys nowhere; it is a CLI with an
-in-memory store. Everything below is the **recommended next step**, in the order to build it, once
-the service shell and a real store exist ([persistence.md](persistence.md)). Merge on evidence,
-release separately: that principle is in [trusted-merge.md](trusted-merge.md#after-merge).
+**Status:** built: the container image (`Dockerfile`, the `package` CI job) and the watermark
+(`.github/workflows/verify-main.yml` moves `verified`). **A deploy must use the `verified` branch,
+never `main`.** **Not built, the next step in this order:** release versioning, a deploy target and
+`deploy.yml`, canary and rollback, deploy events, previews. Feature flags are not built on purpose:
+no flag exists yet, and the rules below apply from the first one. Merge on evidence, release
+separately: that principle is in [trusted-merge.md](trusted-merge.md#after-merge).
 
 ## What the evidence says
 
@@ -28,23 +30,33 @@ release separately: that principle is in [trusted-merge.md](trusted-merge.md#aft
 
 ## Packaging
 
-A multi-stage `Dockerfile` (base image pinned by digest) and a `package` job on push to `main`
-using `docker/build-push-action` with `provenance: mode=max`, `sbom: true` and `SOURCE_DATE_EPOCH`
-set to the commit time; nothing secret as a build argument, because public provenance records
-build-argument values (official: Docker). Attest the image, its SBOM and the evidence bundle, and
-verify with `gh attestation verify` before anything deploys. GitHub attestations alone are SLSA
-Build L2; L3 needs a reusable workflow (official; cite SLSA v1.2, the current version).
+The `Dockerfile` is multi-stage: uv installs the locked runtime dependencies (no dev tools) into a
+virtual environment, and the final image is the same Python base, pinned by digest, running as a
+non-root user with `uvicorn --factory ledger.http.app:app_from_environment` on port 8000. The
+`package` CI job builds it with `docker/build-push-action`, `provenance: mode=max`, `sbom: true`
+and `SOURCE_DATE_EPOCH` set to the commit time, exports it as an OCI archive with its provenance and
+SBOM attached, and uploads that as the `image` artifact. Nothing secret goes in as a build
+argument, because public provenance records build-argument values (official: Docker). The job
+signs the archive with a GitHub artifact attestation where the repository already signs its
+evidence (public repositories); verify with `gh attestation verify` before anything deploys. It
+pushes to no registry: there is no deploy target yet. GitHub attestations alone are SLSA Build L2;
+L3 needs a reusable workflow (official; cite SLSA v1.2, the current version).
 
 ## The watermark: "last fully verified"
 
-- A `verify-main.yml` workflow on push to `main` runs every deep job (`lean`, `mutants`
-  over the whole package) and bundles the results with the evidence.
-- On success the CI app alone fast-forwards a protected `verified` branch to that SHA. On failure
-  it doesn't move, descendants can't deploy, and the revert-first rule applies
-  ([delivery-metrics.md](delivery-metrics.md#roll-back-first)).
-- `deploy.yml` runs on `workflow_run` of `verify-main` with `conclusion == success`, checks out the
-  `verified` SHA, verifies the attestation, and deploys through a GitHub environment `production`
-  restricted to `verified`, with prevent-self-review on (official: GitHub environments).
+- `.github/workflows/verify-main.yml` runs on every push to `main`: the whole of `ci.yml` (gate,
+  `lean`, `crosshair`, `store-integration`, `package` and the evidence bundle, called as a reusable
+  workflow) plus `mutants` over the source files the push changed (the whole package on the first
+  push).
+- When every one of them succeeds, its last job fast-forwards the `verified` branch to that commit
+  through the GitHub API (`force: false`, so it can only move forward). On a failure it doesn't
+  move, descendants can't deploy, and the revert-first rule applies
+  ([delivery-metrics.md](delivery-metrics.md#roll-back-first)). Protect `verified` so only that
+  workflow can move it ([repository-setup.md](repository-setup.md)).
+- Not built: `deploy.yml` on `workflow_run` of `verify-main` with `conclusion == success`, checking
+  out the `verified` SHA, verifying the attestation, and deploying through a GitHub environment
+  `production` restricted to `verified`, with prevent-self-review on (official: GitHub
+  environments).
 
 ## Feature flags
 

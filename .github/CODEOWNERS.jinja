@@ -1,0 +1,36 @@
+# Human-owned paths: any change here needs the owner's review, whoever (or whatever) wrote it.
+/contracts/            @{{ owner }}
+/contracts/api/        @{{ owner }}
+/contracts/events/     @{{ owner }}
+/specs/                @{{ owner }}
+# Persistence formats: the schema, the event upcaster and the template-sync config.
+/migrations/           @{{ owner }}
+/src/ledger/core/upcast.py @{{ owner }}
+/copier.yml            @{{ owner }}
+/pyproject.toml        @{{ owner }}
+/uv.lock               @{{ owner }}
+/uv.toml               @{{ owner }}
+/.python-version       @{{ owner }}
+/.claude/              @{{ owner }}
+/.github/              @{{ owner }}
+/AGENTS.md             @{{ owner }}
+/CLAUDE.md             @{{ owner }}
+/_typos.toml           @{{ owner }}
+# Agent config and update-bot policy: the paths attacks arrive through (docs/security.md).
+/.mcp.json             @{{ owner }}
+/.codex/               @{{ owner }}
+/.gemini/              @{{ owner }}
+/.cursor/              @{{ owner }}
+/.vscode/              @{{ owner }}
+/renovate.json         @{{ owner }}
+# Accepted decisions: only a human sets an ADR to accepted.
+/docs/adr/             @{{ owner }}
+# The gates themselves: changing these could switch a guarantee off.
+/tools/                @{{ owner }}
+/evals/                @{{ owner }}
+/ruff.toml             @{{ owner }}
+/pyrightconfig.json    @{{ owner }}
+/.importlinter         @{{ owner }}
+/tests/laws.py         @{{ owner }}
+/tests/conftest.py     @{{ owner }}
+/verification/         @{{ owner }}

@@ -14,6 +14,10 @@ It is a small, working project (an event-sourced example ledger) that already ha
 - **A thin imperative shell** (`src/ledger/shell`): an event store behind a `Protocol` with
   optimistic concurrency, and `handle`; plus a `ledger` CLI that parses JSON lines with Pydantic in
   strict mode.
+- **A small real service:** a Postgres event store (psycopg 3, `migrations/`, a projection with a
+  checkpoint in the same transaction), a FastAPI shell with a generated OpenAPI contract
+  (`contracts/api/`), versioned events with a golden corpus (`contracts/events/`), `replay-check`,
+  OpenTelemetry traces, metrics and JSON logs, a non-root Docker image and `ops/slo.yaml`.
 - **Human-owned intent:** an approved spec package (`specs/ledger.md`) and executable acceptance
   scenarios (`contracts/`) that agents read but don't change without the owner.
 - **Evidence at several strengths:** unit tests, Hypothesis properties, laws that Hypothesis samples
@@ -52,9 +56,9 @@ evidence idea. Pick by what you are building:
 
 **Backend plus frontend:** use two repositories, one from a backend template and one from the
 frontend template. Keep one copy of the shared contract scenarios (`contracts/`) as the source of
-truth and run them in both, as the three templates already do with `contracts/ledger/`. Neither
-template ships an HTTP API or a shared API schema yet; that is the gap listed in the lifecycle map
-([docs/README.md](docs/README.md#lifecycle-map)).
+truth and run them in both, as the three templates already do with `contracts/ledger/`. The
+backend's API contract is `contracts/api/ledger.openapi.json`; the frontend builds its client
+against a copy of it ([docs/README.md](docs/README.md#lifecycle-map)).
 
 ## The engineering manual
 
@@ -66,8 +70,11 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
 
 ## Use it for a new project
 
-1. On GitHub, **Use this template → Create a new repository**, then clone it.
-2. Set `name` in `pyproject.toml` and the owner in `.github/CODEOWNERS` and `specs/`.
+1. Create it with Copier, so later template changes can still be merged in
+   ([docs/template-sync.md](docs/template-sync.md)):
+   `uvx copier==9.19.1 copy gh:pingu1m/python-template my-project`.
+2. Set `name` in `pyproject.toml` and the owner in `specs/` (Copier fills in `.github/CODEOWNERS`
+   and the README title).
 3. Replace the ledger with your domain, keeping the shape: pure `decide`/`evolve` in `core`,
    effects in `shell`, a spec in `specs/`, scenarios in `contracts/`, properties and laws for each
    invariant. The `decider-core` skill walks through it.

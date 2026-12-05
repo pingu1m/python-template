@@ -81,6 +81,9 @@ LICENCE_EXCEPTIONS = {
     "certifi": "MPL-2.0; Mozilla's CA bundle, used unmodified by requests (pip-audit)",
     "hypothesis": "MPL-2.0; the property-testing engine, a dev tool never shipped",
     "packaging": "`Apache-2.0 OR BSD-2-Clause`, both allowed; the tool reads it as one name",
+    "protobuf": "BSD-3-Clause, allowed, declared as `3-Clause BSD License` (OpenTelemetry's OTLP)",
+    "psycopg": "LGPL-3.0-only; the PostgreSQL driver, used unmodified as a separate library",
+    "psycopg-binary": "LGPL-3.0-only; psycopg's bundled libpq build, used unmodified",
 }
 """Owner-approved packages outside the allow-list, each with its licence and the reason."""
 
@@ -92,6 +95,9 @@ def licences(root: Path) -> list[str]:
     return run_program([*command, "--ignore-packages", *LICENCE_EXCEPTIONS], root)
 
 
+REPLAY_CHECKED = ("contracts/ledger/basic.scenario", "contracts/events/ledger/v1")
+"""The histories `replay-check` re-checks in the gate: the scenario and the golden corpus."""
+
 GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("format", ["ruff", "format", "--check", "."]),
     ("lint", ["ruff", "check", "."]),
@@ -101,6 +107,11 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("typos", ["typos"]),
     ("tidy", tidy.check),
     ("spec-evidence", spec_evidence.check),
+    (
+        "openapi",
+        ["python", "-m", "ledger.http.openapi", "--check", "contracts/api/ledger.openapi.json"],
+    ),
+    ("replay-check", ["python", "-m", "ledger", "replay-check", *REPLAY_CHECKED]),
     ("workflows", ["zizmor", "--offline", ".github/workflows"]),
     ("licences", licences),
     ("audit", audit),
