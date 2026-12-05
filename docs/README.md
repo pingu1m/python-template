@@ -23,47 +23,57 @@ Every page says what is **in the template today** and what you **build or config
 | [test-quality.md](test-quality.md) | Telling strong tests from weak ones: mutation over coverage, the tidy test checks, Hypothesis settings, CrossHair limits, what studies say about LLM-written tests |
 | [deeper-verification.md](deeper-verification.md) | Python's proof boundary, the running examples (simulation, CrossHair, mutation) and what building them taught us |
 | [agent-setup.md](agent-setup.md) | Skills, MCP servers, hooks, parallel agents and model routing |
+| [security.md](security.md) | The agent threat model, the Rule of Two, secrets and supply-chain controls |
+| [agent-cost.md](agent-cost.md) | What an agent PR costs, the budgets, the caps and model routing |
+| [team.md](team.md) | Roles, ownership, review capacity, on-call and keeping your skills |
+| [release.md](release.md) | Release and deploy: packaging, the verified watermark, flags, canary and rollback (not built) |
+| [persistence.md](persistence.md) | The PostgreSQL event store, event versioning, projections, migrations and backups (not built) |
+| [operations.md](operations.md) | Telemetry, error codes, paging, runbooks, ops agents and the error-budget freeze |
+| [slo.md](slo.md) · [postmortem-template.md](postmortem-template.md) | SLOs and burn-rate alerts; the postmortem form |
+| [upgrade-cadence.md](upgrade-cadence.md) | How often dependencies, Python, uv, actions and the template move |
+| [large-scale-change.md](large-scale-change.md) | Migrations across many files: ban rules, lanes, sharding, deprecation |
 | [sources.md](sources.md) | The research behind all of this: key numbers, studies and links |
-| [adr/](adr/) | Architecture decisions |
+| [adr/](adr/) | Architecture decisions and the ADR template |
+| [../plans/README.md](../plans/README.md) | Plan files for multi-module work |
 | [../evals/README.md](../evals/README.md) | The `decider-core` skill eval and how to run it by hand |
 
 ## Lifecycle map
 
 Every stage of a project's life, the page that covers it here, and how far the template goes.
 **Covered**: documented and applied in the repository. **Documented only**: the docs describe it,
-nothing runs it. **Partly**: a few rules or a partial mechanism. **Not covered yet**: nothing; you
-build it. The three sibling templates carry the same table.
+nothing runs it. **Not built yet**: neither; you build it. The three sibling templates carry the
+same rows.
 
-| Stage | Where | Status |
-|---|---|---|
-| Choosing a template | [README.md](../README.md#which-template) | Partly: which template; no shared API schema between a backend and the frontend |
-| Starting a new project from it | [repository-setup.md](repository-setup.md#starting-a-new-project), `decider-core` skill | Partly: a checklist; no script |
-| Onboarding a person or an agent | [onboarding.md](onboarding.md), `AGENTS.md` | Partly: no first-session agent prompt |
-| Spec format and governance | [spec-governance.md](spec-governance.md), `specs/`, `contracts/` | Covered; the spec-adequacy gate is documented only |
-| Request to spec to plan | [agent-setup.md](agent-setup.md#planning-non-trivial-work) | Partly: no issue template or plan-file convention |
-| Architecture decisions | [adr/](adr/) | Partly: one ADR, no template |
-| Domain modeling | [functional-patterns.md](functional-patterns.md), `decider-core` skill | Covered |
-| Event-sourcing evolution | [functional-patterns.md](functional-patterns.md#event-sourcing-pitfalls-reported-from-production) | Documented only: no event version field or upcaster example |
-| Agent rules, hooks, permissions, skills | `AGENTS.md`, [agent-setup.md](agent-setup.md), [../evals/README.md](../evals/README.md) | Covered; the skill eval runs by hand |
-| Parallel agents | [agent-setup.md](agent-setup.md#parallel-agents) | Documented only |
-| Context management | [agent-setup.md](agent-setup.md) | Partly |
-| Testing and verification | [verification-stack.md](verification-stack.md), [test-quality.md](test-quality.md), [deeper-verification.md](deeper-verification.md) | Covered; no tests against a real store, network or load |
-| Review and merge | [trusted-merge.md](trusted-merge.md) | Partly: PR template, CODEOWNERS and signed evidence are applied; lanes, merge controller and audits are documented only |
-| CI and merge queue | [ci-budget.md](ci-budget.md), [repository-setup.md](repository-setup.md) | Covered |
-| Dependencies and licences | [repository-setup.md](repository-setup.md#python-version-and-supply-chain) | Partly: cooldown, lockfile and pip-audit; no licence policy, no update bot |
-| SBOM, signing, provenance | [verification-stack.md](verification-stack.md#the-evidence-file) | Partly: signed evidence; no SBOM |
-| Secrets scanning | [trusted-merge.md](trusted-merge.md) | Not covered yet: named, not set up |
-| Prompt injection and agent tool risk | [repository-setup.md](repository-setup.md), [trusted-merge.md](trusted-merge.md) | Partly: no threat model |
-| Release and deploy | [trusted-merge.md](trusted-merge.md#after-merge), [delivery-metrics.md](delivery-metrics.md) | Not covered yet: principles only, no versioning, packaging or deploy |
-| Persistence and data | `src/ledger/shell/store.py` | Not covered yet: an in-memory store only |
-| Observability and operations | [spec-governance.md](spec-governance.md#after-approval) | Not covered yet |
-| CI time and compute cost | [ci-budget.md](ci-budget.md) | Covered |
-| Runtime performance | none | Not covered yet |
-| Agent token cost | none | Not covered yet |
-| Documentation upkeep | `tools/tidy.py` (every doc path exists), `tests/tools/test_agent_settings.py` | Partly: no check that `AGENTS.md` commands match `ci.yml` |
-| Delivery metrics | [delivery-metrics.md](delivery-metrics.md) | Documented only: nothing collects them |
-| Maintenance and template updates | [Keeping this manual current](#keeping-this-manual-current) | Partly: no sync mechanism |
-| Team roles | [repository-setup.md](repository-setup.md), [agent-setup.md](agent-setup.md#keeping-your-own-skills) | Partly: one owner for every path |
+| # | Stage | Where | Status |
+|---|---|---|---|
+| 1a | Choosing a template | [README.md](../README.md#which-template) | Covered: which template; no shared API schema between a backend and the frontend yet |
+| 1b | Bootstrapping (rename, remove ledger, keep guardrails) | [repository-setup.md](repository-setup.md#starting-a-new-project), `decider-core` skill | Documented only: a checklist; no script or template-update tool ([upgrade-cadence.md](upgrade-cadence.md#keeping-projects-in-step-with-the-template-not-built)) |
+| 1c | Onboarding a human and an agent | [onboarding.md](onboarding.md), `AGENTS.md`, [team.md](team.md#keeping-your-skills) | Covered; no first-session agent prompt |
+| 2a | Spec format and governance | [spec-governance.md](spec-governance.md), `specs/`, `specs/_template.md`, `contracts/` | Covered; the spec-adequacy gate is documented only |
+| 2b | Request → spec → plan | [spec-governance.md](spec-governance.md#from-request-to-pr), `.github/ISSUE_TEMPLATE/`, [plans/README.md](../plans/README.md) | Covered: issue form, triage table, plan convention with a path check |
+| 3a | ADRs | [adr/](adr/), `docs/adr/0000-template.md`, `AGENTS.md` (triggers) | Covered: template, triggers, CODEOWNERS; no ADR shape check |
+| 3b | Domain modeling | [functional-patterns.md](functional-patterns.md), `decider-core` skill, [ARCHITECTURE.md](../ARCHITECTURE.md#where-non-event-sourced-code-goes) | Covered |
+| 3c | Event-sourcing evolution (versioning, upcasting, snapshots, projections) | [persistence.md](persistence.md#event-versioning-and-upcasters), [functional-patterns.md](functional-patterns.md#event-sourcing-pitfalls-reported-from-production) | Documented only: no event version field, upcaster or golden corpus |
+| 4a | Agent rules, hooks, permissions, skills | `AGENTS.md`, [agent-setup.md](agent-setup.md), [../evals/README.md](../evals/README.md) | Covered; the skill eval runs by hand; `incident-rca` has no eval |
+| 4b | Parallel agents / worktrees | [agent-setup.md](agent-setup.md#parallel-agents) | Documented only: no overlap check |
+| 4c | Context management | `AGENTS.md` (Context), [agent-cost.md](agent-cost.md) | Documented only; tidy keeps `AGENTS.md` under 200 lines |
+| 5 | Testing and verification layers | [verification-stack.md](verification-stack.md), [test-quality.md](test-quality.md), [deeper-verification.md](deeper-verification.md) | Covered; no tests against a real store, network or load |
+| 6 | Review and merge (incl. trusted lanes) | [trusted-merge.md](trusted-merge.md) | Documented only: PR template, CODEOWNERS and signed evidence run; lanes, routing rules, merge controller and audits do not |
+| 7 | CI and merge queue | [ci-budget.md](ci-budget.md), [repository-setup.md](repository-setup.md) | Covered |
+| 8a | Dependencies and licences | [repository-setup.md](repository-setup.md#python-version-and-supply-chain), [upgrade-cadence.md](upgrade-cadence.md) | Covered: cooldown, lockfile, pip-audit, licence allow-list, `renovate.json` (the app is installed per repository) |
+| 8b | SBOM, signing, provenance | [verification-stack.md](verification-stack.md#the-evidence-file), [release.md](release.md#packaging) | Covered: signed evidence (SLSA Build L2) and a signed CycloneDX SBOM per run |
+| 8c | Secrets scanning | [security.md](security.md#the-controls), [repository-setup.md](repository-setup.md#checklist-for-a-new-project) | Covered: gitleaks in CI; push protection is a repository setting |
+| 8d | Prompt injection / agent tool risk | [security.md](security.md) | Covered: threat model, lane-D agent config, invisible-character check, zizmor; the sandbox is set up per machine |
+| 9 | Release and deploy | [release.md](release.md) | Documented only: no versioning, packaging, watermark, flags or deploy target |
+| 10 | Persistence and data | [persistence.md](persistence.md) | Documented only: an in-memory store; no PostgreSQL store, migrations or backups |
+| 11 | Observability and operations | [operations.md](operations.md), [slo.md](slo.md), [postmortem-template.md](postmortem-template.md), `incident-rca` skill | Documented only: no telemetry, alerts or replay check |
+| 12a | CI time and compute cost | [ci-budget.md](ci-budget.md) | Covered |
+| 12b | Runtime performance | none | Not built yet: no benchmarks or latency targets until the template is a service |
+| 12c | Agent token cost | [agent-cost.md](agent-cost.md) | Documented only: nothing collects cost |
+| 13 | Documentation upkeep | `tools/tidy.py`, `tests/tools/test_agent_settings.py`, `AGENTS.md` ("the code wins") | Covered: paths in docs and plans exist; no check that `AGENTS.md` commands match `ci.yml` |
+| 14 | Delivery metrics and improvement loop | [delivery-metrics.md](delivery-metrics.md) | Documented only: nothing collects them |
+| 15 | Maintenance and evolution | [upgrade-cadence.md](upgrade-cadence.md), [large-scale-change.md](large-scale-change.md) | Documented only: no Copier, codemod folder or shared-docs check |
+| 16 | Team and process | [team.md](team.md) | Documented only: one owner for every path |
 
 ## The idea in one paragraph
 

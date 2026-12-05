@@ -19,17 +19,18 @@ Then, in a clone:
 
 ```bash
 uv sync --locked                       # Python 3.14 and every pinned tool, from uv.lock
-uv run python -m tools.gate ci         # every gate, about four seconds
+uv run python -m tools.gate ci         # every gate, about five seconds
 ```
 
 ## 2. Run the gate
 
 `uv run python -m tools.gate ci` runs Ruff, basedpyright, pytest, Import Linter, typos, tidy,
-spec-evidence and pip-audit, and stops at the first failure. CI runs the same list
-(`GATES` in `tools/gate.py`) plus the `lean`, `mutants` and `crosshair` jobs. The single checks:
+spec-evidence, zizmor (workflows), the licence allow-list and pip-audit, and stops at the first
+failure. CI runs the same list (`GATES` in `tools/gate.py`) plus gitleaks and the `lean`, `mutants`
+and `crosshair` jobs. The single checks:
 
 ```bash
-uv run python -m tools.gate tidy            # file size, comments, guard config, doc paths
+uv run python -m tools.gate tidy            # size, comments, guard config, doc paths, invisible characters
 uv run python -m tools.gate spec-evidence   # every invariant names evidence that exists
 uv run --group mutation python -m tools.gate mutants main
 ```
@@ -86,5 +87,5 @@ CrossHair is advisory, and a passing record says the checks ran, not that the sp
 - [ARCHITECTURE.md](../ARCHITECTURE.md) is the codemap.
 - [repository-setup.md](repository-setup.md) lists the GitHub settings to configure and the
   files to change when you start a new project.
-- [agent-setup.md](agent-setup.md#keeping-your-own-skills) says which judgments to keep doing
+- [team.md](team.md#keeping-your-skills) says which judgments to keep doing
   yourself.

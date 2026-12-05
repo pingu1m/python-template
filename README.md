@@ -22,8 +22,9 @@ It is a small, working project (an event-sourced example ledger) that already ha
   with six kernel-checked theorems that the Python core is differentially tested against (the
   proofs are about the model; Python is tied to it by testing, not proof).
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
-  (`recommended`, no `Any`), pytest, Import Linter, typos, tidy, spec-evidence and pip-audit, in
-  about four seconds.
+  (`recommended`, no `Any`), pytest, Import Linter, typos, tidy (including invisible characters),
+  spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit, in about five
+  seconds. CI adds a gitleaks secret scan.
 - **Evidence files:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
   policy files. CI's last job bundles that file with the result of every other job (`lean`,
@@ -34,7 +35,9 @@ It is a small, working project (an event-sourced example ledger) that already ha
   spec-evidence before stopping; no edits
   to the gate config) and a `decider-core` skill.
 - **Supply chain:** `uv.lock` with `--locked` everywhere, a 7-day release cooldown, every tool
-  pinned, pip-audit over the whole lock, every CI action pinned to a commit.
+  pinned, pip-audit over the whole lock, a licence allow-list, every CI action pinned to a commit,
+  Renovate (`renovate.json`) for updates and a signed CycloneDX SBOM per run
+  ([docs/security.md](docs/security.md)).
 
 ## Which template?
 

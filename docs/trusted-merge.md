@@ -49,6 +49,24 @@ FFI and native extensions, concurrency primitives, persistence formats, public A
 contracts, gate and CI config (`ruff.toml`, `pyrightconfig.json`, `.importlinter`, `tools/`),
 dependencies, the Python version and the lockfile policy.
 
+### Lane-D paths
+
+The agent-config and policy paths that attacks arrive through ([security.md](security.md)). Each is
+in `.github/CODEOWNERS`, behind an `ask` (or `deny`) entry for both `Edit` and `Write` in
+`.claude/settings.json`, and in `POLICY_PATHS` in `tools/evidence.py`, so the evidence records its
+exact content.
+
+| Kind | Paths |
+|---|---|
+| Agent config | `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json`, `.codex/`, `.gemini/`, `.cursor/`, `.vscode/` |
+| Repository policy | `.github/` (workflows, `CODEOWNERS`, issue and PR templates), `renovate.json` |
+| Toolchain and package-manager policy | `pyproject.toml`, `uv.toml`, `uv.lock`, `.python-version` |
+| Gates and the proved model | `tools/`, `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `_typos.toml`, `tests/laws.py`, `tests/conftest.py`, `verification/`, `evals/` |
+| Meaning | `specs/`, `contracts/`, `docs/adr/` |
+
+A lockfile diff that **adds** a package name is lane D too: models invent package names
+attackers can register ([security.md](security.md)).
+
 ## The merge controller (to build)
 
 Holds the only merge credential; agents never do. Sequence:
@@ -71,18 +89,50 @@ Write the policy as default-deny OPA/Rego over the verified evidence facts, test
 and protect it like a spec. Copy Claude Ship's split: the reviewer *finds*, the repair agent
 *fixes* (and cannot approve or merge), the approval policy *decides*, the merge queue *merges*.
 
-## Risk features (computed outside the agent)
+## Risk routing: rules first, score second, audit always
 
-| Feature | Inputs | Effect |
-|---|---|---|
-| Blast radius | Reverse dependencies, public API, data touched | Wider reach needs stronger evidence |
-| Change impact | Call-graph changes, affected obligations, uncovered code | Unknown impact blocks the fast lanes |
-| Criticality | The hard-exclusion areas above | Lane D |
-| Churn | Lines, files, overlapping PRs | Expanded checks |
-| Novelty | New change type, missing features, calibration drift | Abstain to lane D or defer |
+Which PRs a human reads is decided in a fixed order, computed outside the agent. Vercel runs this
+shape (58% of PRs merge with no human; 0 of 671 skipped PRs reverted) and Meta a larger version
+(study, self-reported, read once).
 
-Risk scores allocate attention; they never authorize a merge. Meta's diff risk model caught about
-61% of severe incidents at a matched gating volume: useful, not a safety boundary.
+1. **Hard rules** send a PR to lane D whatever else is true. Start them in **shadow mode**: label
+   only, enforce once the labels look right (Vercel's rollout: silent, then visible, then enforced;
+   read once).
+
+   | Rule | This repository |
+   |---|---|
+   | A lane-D path above | the [lane-D paths](#lane-d-paths) |
+   | Dependency added or major-bumped (bot patch bumps are lane A) | `pyproject.toml` dependencies, a new package in `uv.lock` |
+   | Trust boundary added in the diff | `eval`, `exec`, `subprocess`, `pickle` |
+   | Sensitive areas, by path | auth, payments, privacy, crypto |
+   | Tests weakened | a test file deleted, assertions removed, a new `skip` or `xfail` |
+   | New suppression | `# noqa`, `pyright: ignore`, `pragma: no mutate` |
+   | Very large diff | 100+ files (Vercel's rule) or 400+ lines added: split it or a human reads it |
+   | Unknown author, or evidence missing or contradictory | always |
+
+   Anyone may raise a PR's lane; only the code owner may lower it. Agents delete tests less often
+   than people in the same repository (study, read once), so a deleted test is a loud signal.
+2. **A size score**, logged but not enforced at first: rank by **lines added**, with files touched
+   as the tie-break. A logistic regression on lines added alone matched or beat deep models
+   (AUC 0.72 against 0.71) (study: ISSTA 2021). Send the top 5% of the remaining PRs to a human
+   (Meta's trial budget). Rank per repository: every model lost accuracy on new projects.
+3. **A random audit** of lanes A–C with a known probability ([below](#audits-and-statistics)).
+
+A score allocates attention; it never authorizes a merge. Meta's best risk model caught 42.3% of
+severe incidents when gating 10% of diffs, against 27.9% for a logistic-regression baseline
+(study, self-reported, offline). Academic models reach AUC 0.72–0.90 but F1 only 0.25–0.52. An
+optional LLM classifier may only raise a lane, never lower a rule hit, and sees no tools.
+
+**Log from day one, per PR:** agent and model, lane, every rule that fired, score and rank, files
+and lines, tests and assertions added and removed, suppressions added, reviewer and outcome, then
+later **reverts within 30 and 90 days, hotfix PRs that reference it, incident links and
+rollbacks**. Revert-anchored labels were about 92% precise; SZZ blame labels are about half wrong
+(study), so don't use SZZ. Train a model only once there are a few hundred revert- or
+incident-anchored positives (opinion), on a time-ordered split, compared to the rules at the same
+review budget.
+
+**Kill switches, set in advance:** freeze a lane when its revert rate passes 3× the human-reviewed
+baseline, on any severe escape, or when an audit finds a miss (Vercel's rule; read once).
 
 ## The full evidence bundle
 
@@ -103,7 +153,8 @@ obligations and provenance:
 ```
 
 Package it as an in-toto statement, sign it with Sigstore (GitHub artifact attestations do this on
-public repositories), and verify it against SLSA rules. The controller re-derives the obligation
+public repositories), and verify it against SLSA rules. Attestations alone reach SLSA Build L2;
+L3 needs the build in a reusable workflow (official). The controller re-derives the obligation
 list itself and compares; a missing obligation, unknown result, unsupported configuration or
 changed assumption is a denial.
 
@@ -116,6 +167,7 @@ changed assumption is a denial.
 | Random audits | A full review of a sampled auto-mergeable PR | Hand-picked PRs |
 
 If demand exceeds review capacity, queue the work or add reviewers. Never lower the thresholds.
+The capacity rule (first response time, lines per sitting) is in [team.md](team.md#review-capacity).
 
 ## Review policy at volume
 
@@ -167,8 +219,10 @@ Merge and deployment are separate gates. Keep a deployable "last fully verified"
 artifacts with pending deep checks don't deploy; a post-merge failure freezes descendants,
 bisects, and reverts or quarantines ([roll back first](delivery-metrics.md#roll-back-first)).
 Ship behavior changes behind flags with canary rollout and automatic rollback on domain metrics.
-Turn key invariants into production monitors (Datadog's FETCh caught rare violations that specs
-and tests had missed).
+The watermark design, the flag policy and how a flag changes a PR's lane are in
+[release.md](release.md). When the error budget is spent, only reverts, P0 and security fixes
+merge ([operations.md](operations.md#error-budget-freeze)). Turn key invariants into production
+monitors (Datadog's FETCh caught rare violations that specs and tests had missed).
 
 ## Rollout
 

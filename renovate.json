@@ -1,0 +1,64 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 4,
+  "labels": ["dependencies"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "automergeType": "pr",
+    "platformAutomerge": true
+  },
+  "packageRules": [
+    {
+      "description": "Match uv's floor: uv.toml refuses PyPI releases younger than 7 days.",
+      "matchDatasources": ["pypi"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Lane A: patch updates of 1.0+ packages, after the wait and every required check.",
+      "matchUpdateTypes": ["patch"],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Majors change behavior on purpose: a human reads them.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "labels": ["dependencies", "lane-d"]
+    },
+    {
+      "description": "Actions: one weekly group, digests pinned by config:best-practices, never automerged.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions",
+      "schedule": ["before 6am on monday"],
+      "automerge": false,
+      "labels": ["dependencies", "lane-d"]
+    },
+    {
+      "description": "These tools decide what the gate checks; a human reads every bump.",
+      "matchPackageNames": [
+        "basedpyright",
+        "crosshair-tool",
+        "hypothesis",
+        "import-linter",
+        "mutmut",
+        "pip-audit",
+        "pip-licenses",
+        "pytest",
+        "python",
+        "ruff",
+        "typos",
+        "uv_build",
+        "zizmor"
+      ],
+      "automerge": false,
+      "labels": ["dependencies", "lane-d"]
+    }
+  ]
+}

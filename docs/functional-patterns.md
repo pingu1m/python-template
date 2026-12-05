@@ -204,7 +204,9 @@ Add these when a project needs them.
   it goes stale whenever the state's shape changes, so it needs a version and an upcast too.
 - **Upcasting** when an event's shape changes: keep stored events immutable and convert old
   versions as they are read. The `eventsourcing` library does this with a `class_version` and
-  `upcast_vX_vY` methods, for events and snapshots alike.
+  `upcast_vX_vY` methods, for events and snapshots alike. The version field, the upcaster chain and
+  the golden corpus that tests them are in
+  [persistence.md](persistence.md#event-versioning-and-upcasters).
 
 ## Event-sourcing pitfalls reported from production
 
@@ -215,7 +217,7 @@ stands:
 
 | Reported challenge | Here |
 |---|---|
-| Evolving events (12 engineers use upcasters; loading slows as upcasters stack up, and a store of many schemas is harder to analyse; rewriting events in place breaks immutability) | not needed yet; when it is, upcast on read as above and give each upcaster a property test that replays old events |
+| Evolving events (12 engineers use upcasters; loading slows as upcasters stack up, and a store of many schemas is harder to analyse; rewriting events in place breaks immutability) | not needed yet; when it is, follow [persistence.md](persistence.md#event-versioning-and-upcasters) |
 | Rebuilding projections is slow (10 engineers) | the read model is a separate fold with its own position, so it can be rebuilt alone; make each projection independent for the same reason |
 | Steep learning curve | the `decider-core` skill and this page |
 | Lack of mature tooling | the core needs none: the store is a `Protocol` |

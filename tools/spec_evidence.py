@@ -4,6 +4,7 @@ In each spec package, a table whose header has an `Evidence` column lists invari
 must name at least one piece of evidence in backticks: a test, law or class (which must be defined
 as `def name` or `class name` under src/ or tests/) or a path (which must exist). Every spec must
 also contain a `replay-matches` invariant, because every domain in this template is event-sourced.
+Files whose name starts with `_`, such as `specs/_template.md`, are templates, not specs.
 """
 
 import re
@@ -21,7 +22,7 @@ def check(root: Path) -> list[str]:
     defined = _defined_names(root)
     problems: list[str] = []
     for spec in sorted((root / "specs").glob("*.md")):
-        if spec.name == "README.md":
+        if spec.name == "README.md" or spec.name.startswith("_"):
             continue
         shown = spec.relative_to(root)
         rows = evidence_rows(spec.read_text())
