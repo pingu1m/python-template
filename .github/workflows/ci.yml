@@ -215,10 +215,10 @@ jobs:
       - name: Search the laws for counterexamples (30 s per law)
         run: uv run --group symbolic crosshair check --analysis_kind=asserts --per_condition_timeout=30 --report_all tests/laws.py
 
-  # The Lean reference model (copied from the Rust template): build it with its witnesses, reject
-  # any `sorry` or non-standard axiom, check every spec mutant breaks a theorem, then check the
-  # Python core and the scenario files agree with the compiled model. A pass ties Python to the
-  # proved model by testing, not by proof.
+  # The Lean reference model (copied from the Rust template; only in projects made with
+  # `formal_model`): build it with its witnesses, reject any `sorry` or non-standard axiom, check
+  # every spec mutant breaks a theorem, then check the Python core and the scenario files agree with
+  # the compiled model. A pass ties Python to the proved model by testing, not by proof.
   lean:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -252,10 +252,16 @@ jobs:
         run: uv run pytest tests/core/test_lean_oracle.py -v
 
   # The last job: the gate's evidence file plus every other job's result for the same commit, in
-  # one bundle, so the evidence covers the Lean and mutation results and not only the gate.
+  # one bundle, so the evidence covers every job and not only the gate.
   evidence:
     if: always()
-    needs: [gate, mutants, crosshair, lean, store-integration, package]
+    needs:
+      - gate
+      - mutants
+      - crosshair
+      - lean
+      - store-integration
+      - package
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -284,8 +290,12 @@ jobs:
           PACKAGE: ${{ needs.package.result }}
         run: >-
           uv run --no-project python -m tools.gate bundle target/evidence/gate/evidence.json
-          "gate=$GATE" "mutants=$MUTANTS" "crosshair=$CROSSHAIR" "lean=$LEAN"
-          "store-integration=$STORE" "package=$PACKAGE"
+          "gate=$GATE"
+          "mutants=$MUTANTS"
+          "crosshair=$CROSSHAIR"
+          "lean=$LEAN"
+          "store-integration=$STORE"
+          "package=$PACKAGE"
       # uv's CycloneDX export is a preview feature; uv.toml pins uv's minor version, so the format
       # changes only with a deliberate uv bump. The default dependency group (dev tools) is included.
       - name: Write the SBOM (CycloneDX 1.5) from the lockfile

@@ -4,13 +4,14 @@
 
 Run it once in a new project, on a clean working tree, before replacing the example domain. It
 replaces `CURRENT_NAME` in its three spellings (`ledger`, `Ledger`, `LEDGER`; for a snake_case
-name the middle one is CamelCase) in every tracked text file, and moves every tracked path that
-contains it: the package, the spec, the scenarios, the API contract, the event corpus, the Lean
-model, environment variables, telemetry names and docs alike, and this file too, so it can run
-again. The migrations are append-only and name no package, so they are left alone. Moving the
-event corpus deletes its old paths, which tidy refuses unless the owner allows it, so the old and
-the new paths of each example corpus file are written to tidy's `BOOTSTRAP_ALLOWANCE` for the owner
-to review: the old ones go in this PR, the new ones when the example domain is replaced.
+name the middle one is CamelCase) in every tracked text file, and moves every tracked path
+that contains it: the package, the spec, the scenarios, the API contract, the event corpus,
+the Lean model when the project has one, environment variables, telemetry names and docs
+alike, and this file too, so it can run again. The migrations are append-only and name no
+package, so they are left alone. Moving the event corpus deletes its old paths, which tidy
+refuses unless the owner allows it, so the old and the new paths of each example corpus file
+are written to tidy's `BOOTSTRAP_ALLOWANCE` for the owner to review: the old ones go in this
+PR, the new ones when the example domain is replaced.
 
 Afterwards run `uv lock` (owner-approved), `uv run ruff format .` and the gate, and commit the
 result as one PR (docs/repository-setup.md#starting-a-new-project).

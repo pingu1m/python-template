@@ -48,7 +48,7 @@ same rows.
 | # | Stage | Where | Status |
 |---|---|---|---|
 | 1a | Choosing a template | [README.md](../README.md#which-template) | Covered: which template, and one shared API contract (`contracts/api/ledger.openapi.json`) the frontend generates its types from |
-| 1b | Bootstrapping (rename, remove ledger, keep guardrails) | [repository-setup.md](repository-setup.md#starting-a-new-project), [template-sync.md](template-sync.md), `decider-core` skill | Covered: `copier copy` fills in the name and owner, then a checklist; the `generated-project` CI job keeps a fresh project green; no tagged template release yet |
+| 1b | Bootstrapping (rename, remove ledger, keep guardrails) | [repository-setup.md](repository-setup.md#starting-a-new-project), [template-sync.md](template-sync.md), `decider-core` skill | Covered: `copier copy` fills in the name and owner and asks whether to add the Lean model (`formal_model`, default no), then a checklist; the template's `generated-project` CI job keeps a fresh project green with either answer; no tagged template release yet |
 | 1c | Onboarding a human and an agent | [onboarding.md](onboarding.md), `AGENTS.md`, [team.md](team.md#keeping-your-skills) | Covered; no first-session agent prompt |
 | 2a | Spec format and governance | [spec-governance.md](spec-governance.md), `specs/`, `specs/_template.md`, `contracts/` | Covered; the spec-adequacy gate is documented only |
 | 2b | Request → spec → plan | [spec-governance.md](spec-governance.md#from-request-to-pr), `.github/ISSUE_TEMPLATE/`, [plans/README.md](../plans/README.md) | Covered: issue form, triage table, plan convention with a path check |
@@ -58,7 +58,7 @@ same rows.
 | 4a | Agent rules, hooks, permissions, skills | `AGENTS.md`, [agent-setup.md](agent-setup.md), [../evals/README.md](../evals/README.md) | Covered; the skill eval runs by hand; `incident-rca` has no eval |
 | 4b | Parallel agents / worktrees | [agent-setup.md](agent-setup.md#parallel-agents) | Documented only: no overlap check |
 | 4c | Context management | `AGENTS.md` (Context), [agent-cost.md](agent-cost.md) | Documented only; tidy keeps `AGENTS.md` under 200 lines |
-| 5 | Testing and verification layers | [verification-stack.md](verification-stack.md), [test-quality.md](test-quality.md), [deeper-verification.md](deeper-verification.md) | Covered: the store laws and the simulation also run against PostgreSQL (`store-integration`); no load tests |
+| 5 | Testing and verification layers | [verification-stack.md](verification-stack.md), [test-quality.md](test-quality.md), [deeper-verification.md](deeper-verification.md) | Covered: laws, the spec-table law, contract scenarios, the simulation (also against PostgreSQL in `store-integration`) and mutation testing in every project; the Lean model is opt-in ([deeper-verification.md](deeper-verification.md#the-formal-model-is-opt-in)); no load tests |
 | 6 | Review and merge (incl. trusted lanes) | [trusted-merge.md](trusted-merge.md) | Documented only: PR template, CODEOWNERS and signed evidence run; lanes, routing rules, merge controller and audits do not |
 | 7 | CI and merge queue | [ci-budget.md](ci-budget.md), [repository-setup.md](repository-setup.md) | Covered |
 | 8a | Dependencies and licences | [repository-setup.md](repository-setup.md#python-version-and-supply-chain), [upgrade-cadence.md](upgrade-cadence.md) | Covered: cooldown, lockfile, pip-audit, licence allow-list, `renovate.json` (the app is installed per repository) |
@@ -91,8 +91,8 @@ many change meaning, which is the first thing to measure.
 No tool proves arbitrary Python. This template gives a strongly checked core (strict types, laws
 sampled by Hypothesis and searched by CrossHair, contracts, mutation) inside a tested, validated
 shell. Claim "a checked core inside a tested service", never "a verified Python service". Where a
-rule needs a proof, put it in a Rust core or check it against a Lean model
-([deeper-verification.md](deeper-verification.md)).
+rule needs a proof, put it in a Rust core or check it against a Lean model, which Copier adds on
+request ([deeper-verification.md](deeper-verification.md#should-this-be-proved)).
 
 ## Keeping this manual current
 

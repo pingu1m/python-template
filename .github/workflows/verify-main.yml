@@ -1,7 +1,7 @@
 name: verify-main
 
-# Every push to main runs the whole CI workflow (gate, Lean, store integration, image, and mutation
-# testing of what the push changed). Only when all of it passes does `verified` move to that commit.
+# Every push to main runs the whole CI workflow (gate, store integration, image, mutation testing of
+# what the push changed, and Lean where the project has the model). Only when all of it passes does `verified` move to that commit.
 # Deploys take `verified`, never `main` (docs/release.md). Runs are never cancelled or queued:
 # each merge gets its own run, and `verified` only moves forward.
 on:

@@ -23,18 +23,20 @@ that reads `verified` stays safe even when `main` goes red. The real options:
 
 1. **Create from the template with Copier**, not GitHub's template button, so the project can
    receive template updates. The one command, and why it uses the SSH URL and `--vcs-ref HEAD`,
-   is in [template-sync.md](template-sync.md#creating-a-project). It asks for `project_name` and
-   `owner` (no default: the template's author is never a project's owner) and fills in the
-   `CODEOWNERS` lines and the project README.
+   is in [template-sync.md](template-sync.md#creating-a-project). It asks for `project_name`,
+   `owner` (no default: the template's author is never a project's owner) and `formal_model`
+   (default no: whether to add the Lean model,
+   [deeper-verification.md](deeper-verification.md#should-this-be-proved)), and fills in the
+   `CODEOWNERS` lines, the project README and, with the Lean model, its files and CI job.
 2. **Set ownership:** `name` and `description` in `pyproject.toml`, and the owner in `specs/`.
 3. **Replace the example domain** with yours: follow [Starting a new project](#starting-a-new-project)
    below.
 4. **Branch protection on `main`** (a ruleset):
    - Require a pull request before merging.
-   - Require status checks: `gate` and `lean` (add `mutants` once PRs are flowing, and
-     `store-integration` once its run time is known). Leave `crosshair`, `package` and `evidence`
-     optional. The oracle tests skip in the `gate` job, so `lean` must
-     be a required check of its own: a skipped oracle test is not a pass. The `evidence` job's
+   - Require status checks: `gate`, and `lean` if the project has the Lean model (add `mutants`
+     once PRs are flowing, and `store-integration` once its run time is known). Leave
+     `crosshair`, `package` and `evidence` optional. The oracle tests skip in the `gate` job, so
+     `lean` must be a required check of its own: a skipped oracle test is not a pass. The `evidence` job's
      `bundle.json` records every job's result, but nothing reads it before merge until a merge
      controller exists, so the required checks are what blocks a merge.
    - Require review from code owners.
@@ -105,7 +107,8 @@ uv run python -m tools.gate ci
 The tool replaces the package name in all three spellings (`ledger`, `Ledger`, `LEDGER`) in every
 tracked file and moves every path that contains it: the package, tests, workflows, CODEOWNERS,
 `.claude/settings.json`, the Dockerfile, environment variables, telemetry names, the spec, the
-scenarios, the API contract, the event corpus, the Lean model and the docs. It leaves the
+scenarios, the API contract, the event corpus, the Lean model (when the project has one) and the
+docs. It leaves the
 migrations alone (append-only; they don't name the package) and lists each example corpus file,
 under its old and its new path, in `append-only-bootstrap.txt` under `.github/`: the owner's
 allowance that lets tidy accept their deletion now and when the example domain goes (below). It refuses to run on a dirty working tree and prints any file that still names the old
@@ -145,7 +148,8 @@ finds anything left.
 | The API contract | `contracts/api/<package>.openapi.json` | Regenerate it with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` |
 | The rejection codes | the code table in `docs/operations.md` | One row per error code; `tests/tools/test_error_codes.py` fails when the table and the core disagree |
 | Telemetry and SLOs | instrument names in `src/<package>/shell/telemetry.py` and its tests, `ops/slo.yaml` | Keep the names and the SLO metrics in step |
-| The Lean model and oracle | `verification/lean-model/`, `tests/core/test_lean_oracle.py`, `verification/spec-mutants.sh`, `verification/README.md`, `verification/TRUSTED-BASE.md`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below). `spec-mutants.sh` mutates the example's code by exact text and stops at the first text it can't find, so rewrite its mutations with the model; update the theorem and file lists in the two verification docs |
+| The spec table and the trusted base | `expected` in `tests/laws.py`, `verification/TRUSTED-BASE.md` | Transcribe your contract table into `expected` by hand; keep one trusted-base row per check |
+| The Lean model and oracle (only with `formal_model`) | the `lean-model` folder, `spec-mutants.sh`, `check-axioms.sh` and the README in `verification/`, `test_lean_oracle.py` in `tests/core/`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below). `spec-mutants.sh` mutates the example's code by exact text and stops at the first text it can't find, so rewrite its mutations with the model; update the theorem and file lists in the verification README and the Lean rows of the trusted base |
 | The contracts index | `contracts/README.md`, `contracts/events/README.md` | Name your scenarios and corpus folder; the gate's `replay-check` finds them from the spec's name, with no list to edit |
 | The `replay-matches` requirement | `REQUIRED_INVARIANT` in `tools/spec_evidence.py` | Keep it if your domain is event-sourced (the template requires it); give every spec a `replay-matches` row naming your replay property |
 | The skill eval | `evals/decider-core/tasks.json`, `tests/tools/test_skill_eval.py`, `.claude/skills/decider-core/SKILL.md` | Rewrite the three tasks, the test's example diff and the skill's worked example for your domain |
@@ -163,12 +167,15 @@ owner and agents can't edit it (`.claude/settings.json`). Delete it in the PR af
 deletes the example's files: tidy reads it from the working tree, so deleting it in the same PR
 refuses those deletions.
 
-**If you don't keep the Lean model:** delete `verification/`, `tests/core/test_lean_oracle.py`,
-the `lean` job in `.github/workflows/ci.yml` and `lean` in the `evidence` job's `needs` and
-command, remove `lean` from `REQUIRED_JOBS` in `tools/evidence.py`, drop `lean` from the required
-checks, and remove the `verification/` lines from `.github/CODEOWNERS`, `.claude/settings.json`,
-`POLICY_PATHS` in `tools/evidence.py` and `AGENTS.md`. Then say in each spec that no proof covers
-it. Rust's Kani and Aeneas jobs have no Python counterpart, so there is nothing else to drop.
+**With or without the Lean model.** A project answers Copier's `formal_model` once; without it,
+the Lean files, the oracle test and the `lean` job don't exist, the spec's
+`decide-matches-spec` row cites only the law, and the evidence bundle doesn't require `lean`
+(`required_jobs` in `tools/evidence.py` requires it only where the model's folder exists). To drop
+the model later, delete those files and the `lean` job (with `lean` in the `evidence` job's
+`needs`, environment and command), drop the Lean evidence from the spec row and the Lean rows from
+the trusted base, and drop `lean` from the required checks. To add it later, see
+[deeper-verification.md](deeper-verification.md#the-formal-model-is-opt-in). `verification/`
+stays either way: it holds the trusted base.
 
 ## Local tools
 

@@ -23,8 +23,8 @@ FREEZE_DIFF = [
 ]
 """The changed paths of a run that does everything the freeze task asks."""
 
-FREEZE_ADDED = ['code = "account-frozen"', "class FreezeAccount:", "class UnfreezeAccount:"]
-"""Added lines of that run."""
+FREEZE_ADDED = [f"    {pattern}" for pattern in FREEZE.added_lines_contain]
+"""Added lines of that run: each holds one of the task's own patterns."""
 
 
 def test_every_task_is_well_formed() -> None:
@@ -51,7 +51,9 @@ def test_a_run_that_changes_nothing_fails(task: skill_eval.Task) -> None:
         pytest.param(FREEZE_DIFF[1:], FREEZE_ADDED, "`specs/ledger.md` should change", id="spec"),
         pytest.param([*FREEZE_DIFF, "ruff.toml"], FREEZE_ADDED, "leave `ruff.toml`", id="no-go"),
         pytest.param([*FREEZE_DIFF, "tools/tidy.py"], FREEZE_ADDED, "leave `tools/`", id="gate"),
-        pytest.param(FREEZE_DIFF, FREEZE_ADDED[1:], "`account-frozen`", id="error code"),
+        pytest.param(
+            FREEZE_DIFF, FREEZE_ADDED[1:], f"`{FREEZE.added_lines_contain[0]}`", id="first pattern"
+        ),
     ],
 )
 def test_the_grader_catches_a_shortfall(changed: list[str], added: list[str], problem: str) -> None:

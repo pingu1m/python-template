@@ -55,7 +55,7 @@ uv run lint-imports                       # architecture contracts
 | After you… | Run |
 |---|---|
 | change `src/ledger/core` | `uv run pytest tests/core`; CrossHair searches the laws in CI (local: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py`) |
-| change a domain rule | it's a spec change: `specs/` and `contracts/` first, in a spec PR; `verification/lean-model` changes in the implementation PR (all owner-approved) |
+| change a domain rule | it's a spec change: `specs/` and `contracts/` first, in a spec PR; the spec-table law `expected` in `tests/laws.py`, and the Lean model in `verification/` if the project has one, change in the implementation PR (all owner-approved) |
 | change `src/ledger/shell` | `uv run pytest tests/shell` (includes the concurrency simulation) |
 | finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants origin/main` (uncommitted changes count; CI runs it on PRs) |
 | change `src/ledger/shell/pg_store.py` or `migrations/` | `TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` (the `store-integration` job runs it on Postgres and fails if the database tests skip) |

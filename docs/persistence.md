@@ -172,3 +172,23 @@ to the file is lane D. **Not built:** oasdiff's breaking-change check against `m
 flag first; it was not confirmed) and a shared fixture set (*contracts/api/fixtures/*: integers
 over 2^53, missing against null, unknown enum values, timestamps, error shapes). No protobuf until
 there is service-to-service RPC.
+
+### Calling the backend from the browser
+
+A frontend made from `pingu1m/typescript-frontend-template` reads the API's URL from a build-time
+variable (`VITE_API_URL`) and calls the two endpoints with `fetch`
+([its persistence doc](https://github.com/pingu1m/typescript-frontend-template/blob/main/docs/persistence.md#calling-the-backend-from-the-browser)).
+The URL ships in the browser bundle, so it is never a secret.
+
+- **One origin is the default.** Serve the built app and the API under the same origin (a reverse
+  proxy routes `/api/` to this service), so the browser sends no preflight and this service sends
+  no CORS headers. The frontend's URL is then the path prefix (`/api`).
+- **Two origins** need CORS: set `LEDGER_CORS_ORIGINS` to a comma-separated allow-list of exact
+  frontend origins (`https://app.example.com,http://localhost:5173`). `app_from_environment` then
+  adds Starlette's `CORSMiddleware` for those origins and the two methods the endpoints use (`GET`,
+  `POST`), without credentials; Starlette always allows `Content-Type`, the one header a JSON call
+  adds. Unset, the service sends no CORS
+  headers at all, and a browser on another origin can't read its responses. Never list `*` for an
+  API that takes credentials (official: MDN, Fetch standard).
+- Calls from outside a browser (curl, a script, the tests) skip CORS entirely, so a working call
+  from them says nothing about the page; check once from the built app in a browser.

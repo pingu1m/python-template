@@ -52,8 +52,14 @@ POLICY_PATHS = [
 BUNDLE_SCHEMA = "python-pr-evidence-bundle/v1-lite"
 """The format of the bundle CI's last job writes from every job's result."""
 
-REQUIRED_JOBS = frozenset({"gate", "lean"})
+REQUIRED_JOBS = frozenset({"gate"})
 """Jobs that must succeed on every event for the bundle to pass (the required checks)."""
+
+FORMAL_MODEL = "verification/lean-model"
+"""The Lean model, in projects made with Copier's `formal_model`; its job is then required too."""
+
+FORMAL_MODEL_JOB = "lean"
+"""The CI job that builds the Lean model and runs the differential test against it."""
 
 ADVISORY_JOBS = frozenset({"crosshair"})
 """Jobs recorded in the bundle that never fail it: symbolic search is bug-finding, not a gate."""
@@ -98,7 +104,7 @@ def write_bundle(root: Path, gate_evidence: Path, jobs: dict[str, str]) -> tuple
     """
     commit = _git(root, "rev-parse", "HEAD")
     gate = _gate_record(gate_evidence)
-    problems = bundle_problems(commit, gate, jobs)
+    problems = bundle_problems(commit, gate, jobs, required_jobs(root))
     record = {
         "schema": BUNDLE_SCHEMA,
         "change": {"commit": commit, "tree": _git(root, "rev-parse", "HEAD^{tree}")},
@@ -113,20 +119,30 @@ def write_bundle(root: Path, gate_evidence: Path, jobs: dict[str, str]) -> tuple
     return path, problems
 
 
-def bundle_problems(commit: str, gate: dict[str, object] | None, jobs: dict[str, str]) -> list[str]:
+def required_jobs(root: Path) -> frozenset[str]:
+    """The jobs that must succeed: `REQUIRED_JOBS`, plus the Lean job where the model exists."""
+    if (root / FORMAL_MODEL).is_dir():
+        return REQUIRED_JOBS | {FORMAL_MODEL_JOB}
+    return REQUIRED_JOBS
+
+
+def bundle_problems(
+    commit: str,
+    gate: dict[str, object] | None,
+    jobs: dict[str, str],
+    required: frozenset[str] = REQUIRED_JOBS,
+) -> list[str]:
     """Return why a bundle fails: a missing or mismatched gate record, or a job that didn't pass."""
     problems: list[str] = []
     if gate is None:
         problems.append("the gate's evidence file is missing")
     elif gate.get("commit") != commit or gate.get("result") != "passed":
         problems.append("the gate's evidence is for another commit or did not pass")
-    problems += [
-        f"required job `{name}` has no result" for name in sorted(REQUIRED_JOBS - set(jobs))
-    ]
+    problems += [f"required job `{name}` has no result" for name in sorted(required - set(jobs))]
     for name, result in sorted(jobs.items()):
-        required = name in REQUIRED_JOBS and result != "success"
+        unmet = name in required and result != "success"
         failed = name not in ADVISORY_JOBS and result not in PASSING_RESULTS
-        if required or failed:
+        if unmet or failed:
             problems.append(f"job `{name}` result is `{result}`")
     return problems
 

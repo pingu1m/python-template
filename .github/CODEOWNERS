@@ -3,10 +3,9 @@
 /contracts/api/        @pingu1m
 /contracts/events/     @pingu1m
 /specs/                @pingu1m
-# Persistence formats: the schema, the event upcaster and the template-sync config.
+# Persistence formats: the schema and the event upcaster.
 /migrations/           @pingu1m
 /src/ledger/core/upcast.py @pingu1m
-/copier.yml            @pingu1m
 /pyproject.toml        @pingu1m
 /uv.lock               @pingu1m
 /uv.toml               @pingu1m
@@ -34,3 +33,8 @@
 /tests/laws.py         @pingu1m
 /tests/conftest.py     @pingu1m
 /verification/         @pingu1m
+# Template only: Copier leaves these out of a project (`_exclude` in copier.yml, and every
+# `.jinja` twin renders to its plain file), so the project's CODEOWNERS ends above this block.
+/copier.yml            @pingu1m
+/.github/workflows/generated-project.yml @pingu1m
+*.jinja                @pingu1m

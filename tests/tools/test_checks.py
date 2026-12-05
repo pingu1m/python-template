@@ -1,5 +1,7 @@
 """The gate's own checks: each rule fires on a bad example and stays quiet on a good one."""
 
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -375,7 +377,7 @@ def test_the_bootstrap_allowance_lets_listed_example_files_be_deleted(tmp_path: 
     [
         pytest.param("edit", "never written again", id="an edit stays refused"),
         pytest.param("rewrite", "never written again", id="a new file at a listed path"),
-        pytest.param("unlisted", "append-only", id="an unlisted deletion stays refused"),
+        pytest.param("unlisted", tidy.BOOTSTRAP_ALLOWANCE, id="an unlisted deletion stays refused"),
         pytest.param("folder", "append-only", id="a folder entry covers nothing"),
     ],
 )
@@ -610,3 +612,49 @@ def test_replay_check_with_only_drafts_has_nothing_to_check_and_fails(tmp_path: 
     assert gate.replay_check(tmp_path) == [
         "no spec outside draft, so there is nothing to replay-check"
     ]
+
+
+COPY = "10 open\n"
+"""A copied scenario file's text."""
+
+
+def _locked_copy(tmp_path: Path, lock: dict[str, str]) -> Path:
+    """A repository holding `contracts/inventory/basic.scenario` and the given lock beside it."""
+    folder = tmp_path / "contracts" / "inventory"
+    folder.mkdir(parents=True)
+    _ = (folder / "basic.scenario").write_text(COPY)
+    _ = (folder / "basic.lock.json").write_text(json.dumps(lock))
+    return tmp_path
+
+
+def _lock(**changes: str) -> dict[str, str]:
+    lock = {
+        "source": "OWNER/stock-api",
+        "commit": "a" * 40,
+        "path": "contracts/inventory/basic.scenario",
+        "sha256": hashlib.sha256(COPY.encode()).hexdigest(),
+    }
+    return {**lock, **changes}
+
+
+def test_a_copy_that_hashes_to_its_lock_passes(tmp_path: Path) -> None:
+    assert tidy.check_copy_locks(_locked_copy(tmp_path, _lock())) == []
+    assert tidy.check_copy_locks(tmp_path / "nowhere") == []
+
+
+@pytest.mark.parametrize(
+    ("lock", "problem"),
+    [
+        pytest.param(_lock(sha256="0" * 64), "never edit the copy", id="edited copy"),
+        pytest.param(_lock(commit="main"), "full 40-character commit", id="short commit"),
+        pytest.param(
+            _lock(path="contracts/inventory/gone.scenario"), "missing; copy", id="no copy"
+        ),
+        pytest.param({"source": "OWNER/stock-api"}, "needs JSON with string fields", id="fields"),
+    ],
+)
+def test_a_lock_the_copy_does_not_match_fails(
+    tmp_path: Path, lock: dict[str, str], problem: str
+) -> None:
+    problems = tidy.check_copy_locks(_locked_copy(tmp_path, lock))
+    assert any(problem in line for line in problems), problems

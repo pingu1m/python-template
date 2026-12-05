@@ -1,10 +1,11 @@
-"""Every invariant in `specs/` must name evidence that exists.
+"""Every row of an evidence table in `specs/` must name evidence that exists.
 
-In each spec package, a table whose header has an `Evidence` column lists invariants. Every row
-must name at least one piece of evidence in backticks: a test, law or class (which must be defined
-as `def name` or `class name` under src/ or tests/) or a path (which must exist). Every spec must
-also contain a `replay-matches` invariant, because every domain in this template is event-sourced.
-Files whose name starts with `_`, such as `specs/_template.md`, are templates, not specs.
+In each spec package, a table whose header has an `Evidence` column lists invariants or
+requirements; messages call either a "row". Every row must name at least one piece of evidence in
+backticks: a test, law or class (which must be defined as `def name` or `class name` under src/ or
+tests/) or a path (which must exist). Every spec must also contain a `replay-matches` row, because
+every domain in this template is event-sourced. Files whose name starts with `_`, such as
+`specs/_template.md`, are templates, not specs.
 
 A cited name must be defined exactly once and cited by one spec only, so a new spec can't pass on
 another domain's tests and a duplicate name can't hide which test is meant.
@@ -22,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 REQUIRED_INVARIANT = "replay-matches"
-"""The invariant every spec must contain: replaying the event log reproduces the state."""
+"""The row every spec must contain: replaying the event log reproduces the state."""
 
 CODE_DIRS = ("src", "tests")
 """Where cited tests, laws and classes must be defined."""
@@ -43,7 +44,7 @@ class Review:
 
 
 def check(root: Path) -> list[str]:
-    """Return every invariant without evidence and every cited name that does not exist."""
+    """Return every row without evidence and every cited name that does not exist."""
     return review(root).problems
 
 
@@ -62,21 +63,21 @@ def review(root: Path) -> Review:
         text = spec.read_text()
         rows = evidence_rows(text)
         missing = found.pending if spec_status(text) == DRAFT else found.problems
-        if not any(invariant == REQUIRED_INVARIANT for invariant, _ in rows):
-            found.problems.append(f"{shown}: missing the `{REQUIRED_INVARIANT}` invariant")
-        for invariant, cell in rows:
+        if not any(row == REQUIRED_INVARIANT for row, _ in rows):
+            found.problems.append(f"{shown}: missing the `{REQUIRED_INVARIANT}` row")
+        for row, cell in rows:
             names = cell.split("`")[1::2]
             if not names:
-                found.problems.append(f"{shown}: invariant `{invariant}` names no evidence")
+                found.problems.append(f"{shown}: row `{row}` names no evidence")
             for name in names:
                 count = int((root / name).exists()) if "/" in name else definitions[name]
                 if "/" not in name:
                     citing_specs.setdefault(name, set()).add(shown)
                 if count == 0:
-                    missing.append(f"{shown}: `{invariant}` cites `{name}`, which does not exist")
+                    missing.append(f"{shown}: row `{row}` cites `{name}`, which does not exist")
                 elif count > 1:
                     found.problems.append(
-                        f"{shown}: `{invariant}` cites `{name}`, defined {count} times"
+                        f"{shown}: row `{row}` cites `{name}`, defined {count} times"
                     )
     found.problems.extend(
         f"`{name}` is cited by {', '.join(sorted(specs))}; each spec needs its own evidence"
@@ -99,7 +100,7 @@ def spec_status(text: str) -> str:
 
 
 def evidence_rows(text: str) -> list[tuple[str, str]]:
-    """Return `(invariant id, evidence cell)` for each row of a table with an Evidence column."""
+    """Return `(row id, evidence cell)` for each row of a table with an Evidence column."""
     rows: list[tuple[str, str]] = []
     column: int | None = None
     for raw in text.splitlines():

@@ -25,6 +25,9 @@
   and stays editable. A new project replaces the template's example corpus and migration once:
   the owner lists those files in `BOOTSTRAP_ALLOWANCE`, which lets them be deleted, never edited
   (docs/repository-setup.md#starting-a-new-project).
+- Every file copied into `contracts/` from another repository has a lock beside it,
+  `<name>.lock.json` (`source`, `commit`, `path`, `sha256`), and hashes to the lock's SHA-256, so a
+  hand edit of a copy fails and every copy names the commit it came from (see `check_copy_locks`).
 - In the template (where `copier.yml` exists), the project README Copier writes, `README.md.jinja`,
   starts with a title from `project_name`, every relative link in it resolves, and it never says
   "Use this template": GitHub's template button loses template updates. A project has no
@@ -32,6 +35,7 @@
 """
 
 import ast
+import hashlib
 import io
 import json
 import os
@@ -165,6 +169,9 @@ BOOTSTRAP_ALLOWANCE = ".github/append-only-bootstrap.txt"
 REUSED_PATH = "a listed path may be deleted, never written again; use a new number or folder"
 """Why a new file at a listed path fails: git sees it as an edit of the deleted file."""
 
+DELETE_HINT = f"The owner lists an example file to delete in {BOOTSTRAP_ALLOWANCE}"
+"""Points a refused deletion at the one way to delete: the owner's allowance."""
+
 GROWING_FILE = "expected-state.json"
 """The one file name in an append-only directory that grows: a new corpus file adds its key."""
 
@@ -186,6 +193,18 @@ TEMPLATE_BUTTON = "Use this template"
 MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
 """A Markdown link; the group is its target."""
 
+CONTRACTS_DIR = "contracts"
+"""Where files copied from other repositories (another backend's scenarios) live."""
+
+LOCK_SUFFIX = ".lock.json"
+"""The ending of a copy's lock; the copy sits beside it under the file name of the lock's `path`."""
+
+LOCK_FIELDS = ("source", "commit", "path", "sha256")
+"""What a lock records: the repository, the full commit, the file there, and the copy's SHA-256."""
+
+FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
+"""A full git commit id; a short one or a branch name could later name other content."""
+
 
 def check(root: Path) -> list[str]:
     """Return every violation found, one line each."""
@@ -205,7 +224,36 @@ def check(root: Path) -> list[str]:
     if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
         problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
     problems += check_doc_paths(root) + check_hidden_characters(root) + check_project_readme(root)
-    return problems + check_append_only(root)
+    return problems + check_copy_locks(root) + check_append_only(root)
+
+
+def check_copy_locks(root: Path) -> list[str]:
+    """Return a problem for each lock under `contracts/` that is malformed or its copy's hash."""
+    contracts = root / CONTRACTS_DIR
+    locks = sorted(contracts.rglob(f"*{LOCK_SUFFIX}")) if contracts.is_dir() else []
+    return [problem for lock in locks for problem in lock_problems(root, lock)]
+
+
+def lock_problems(root: Path, lock_path: Path) -> list[str]:
+    """Why one lock fails: a missing field, a short commit, or a copy that doesn't hash to it."""
+    shown = str(lock_path.relative_to(root))
+    lock = _json_object(lock_path.read_text())
+    values = [lock.get(field) for field in LOCK_FIELDS]
+    if not all(isinstance(value, str) for value in values):
+        return [f"{shown}: needs JSON with string fields {', '.join(LOCK_FIELDS)}"]
+    source, commit, upstream, sha256 = (str(value) for value in values)
+    problems: list[str] = []
+    if not FULL_COMMIT.fullmatch(commit):
+        problems.append(f"{shown}: `commit` must be a full 40-character commit id")
+    copy = lock_path.parent / Path(upstream).name
+    copy_shown = str(copy.relative_to(root))
+    if not copy.is_file():
+        return [*problems, f"{copy_shown}: missing; copy `{upstream}` from {source}@{commit}"]
+    actual = hashlib.sha256(copy.read_bytes()).hexdigest()
+    if actual != sha256:
+        again = f"copy the file from {source}@{commit} and update the lock, never edit the copy"
+        problems.append(f"{copy_shown}: SHA-256 {actual} differs from the lock's {sha256}; {again}")
+    return problems
 
 
 def check_project_readme(root: Path) -> list[str]:
@@ -266,7 +314,11 @@ def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:
             problems += _growing_file_problems(root, base, path)
         elif status == "M" and path in allowed:
             problems.append(f"{path}: append-only; {REUSED_PATH}")
-        elif not (status == "D" and path in allowed):
+        elif status == "D" and path not in allowed:
+            problems.append(
+                f"{path}: append-only; add a new file instead of deleting this one. {DELETE_HINT}"
+            )
+        elif status == "M":
             problems.append(f"{path}: append-only; add a new file instead of changing this one")
     return problems
 

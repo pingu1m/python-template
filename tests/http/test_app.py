@@ -18,6 +18,7 @@ from ledger.http.app import (
     InMemoryStores,
     _invalid_request,  # pyright: ignore[reportPrivateUsage] -- called with errors no request makes
     app_from_environment,
+    cors_origins,
     create_app,
     postgres_stores,
 )
@@ -295,6 +296,47 @@ def test_the_environment_picks_the_store(monkeypatch: pytest.MonkeyPatch) -> Non
     assert submit(in_memory, {"id": 1, "command": "open"})[0] == 200
     assert in_memory.get("/accounts/account-1").json()["version"] == 1
     assert TestClient(app_from_environment({})).get("/accounts/account-1").json()["version"] == 0
+
+
+FRONTEND = "https://app.example.com"
+"""A browser origin the CORS tests allow."""
+
+
+def preflight(client: TestClient, method: str, origin: str = FRONTEND) -> dict[str, str]:
+    """Send the browser's CORS preflight for `method` with a JSON body; return the headers."""
+    headers = {
+        "Origin": origin,
+        "Access-Control-Request-Method": method,
+        "Access-Control-Request-Headers": "content-type",
+    }
+    response = client.options("/accounts/account-1/commands", headers=headers)
+    return dict(response.headers) if response.status_code == 200 else {}
+
+
+def test_cors_origins_come_from_the_environment() -> None:
+    assert cors_origins({}) == []
+    assert cors_origins({"LEDGER_CORS_ORIGINS": ""}) == []
+    assert cors_origins({"LEDGER_CORS_ORIGINS": f" {FRONTEND} , ,http://localhost:5173"}) == [
+        FRONTEND,
+        "http://localhost:5173",
+    ]
+
+
+def test_listed_origins_get_cors_headers_for_both_endpoints() -> None:
+    client = TestClient(app_from_environment({"LEDGER_CORS_ORIGINS": FRONTEND}))
+    for method in ("GET", "POST"):
+        assert preflight(client, method)["access-control-allow-origin"] == FRONTEND
+    response = client.get("/accounts/account-1", headers={"Origin": FRONTEND})
+    assert response.headers["access-control-allow-origin"] == FRONTEND
+    assert preflight(client, "DELETE") == {}
+    assert preflight(client, "POST", "https://evil.example.com") == {}
+
+
+def test_without_listed_origins_no_cors_headers_are_sent() -> None:
+    client = TestClient(app_from_environment({}))
+    response = client.get("/accounts/account-1", headers={"Origin": FRONTEND})
+    assert "access-control-allow-origin" not in response.headers
+    assert "access-control-allow-origin" not in preflight(client, "POST")
 
 
 def test_the_environment_configures_telemetry(monkeypatch: pytest.MonkeyPatch) -> None:
