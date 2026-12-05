@@ -1,4 +1,4 @@
-"""The imperative shell of the example ledger: it owns every effect, so the core stays pure.
+"""The imperative shell of the bank-account example: it owns every effect, so the core stays pure.
 
 `handle` loads the history from an `EventStore`, folds it with `ledger.core.replay`, asks
 `ledger.core.decide` for new events and appends them. Storage sits behind a `Protocol`, so tests

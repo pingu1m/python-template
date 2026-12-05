@@ -13,7 +13,7 @@ deferred-check machinery below apply as volume grows.
 |---|---|---|
 | Local, every edit (hook) | Ruff format + check | well under a second |
 | Local, before stopping (hook) | Ruff, basedpyright, pytest, Import Linter, tidy, spec-evidence | about 4 s |
-| Local, full gate | 13 gates (now with `openapi` and `replay-check`) | about 6 s; tests 3.1 s without a database (the Postgres tests skip), 4.8 s with one |
+| Local, full gate | 13 gates, `openapi` and `replay-check` included | about 9 s on an Apple M4 Pro with warm caches, 12 to 14 s on a first run; tests about 5.5 s without a database (the Postgres tests skip) |
 | Local, mutation on the whole package | 1,049 mutants, all killed, with a local Postgres | about 18 s (Apple M4 Pro) |
 | Local, CrossHair on the laws | 4 laws | under 1 s |
 | Local, Lean model (with `formal_model`) | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |

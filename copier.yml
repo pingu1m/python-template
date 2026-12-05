@@ -9,9 +9,10 @@ _answers_file: .copier-answers.yml
 _envops:
   trim_blocks: true
   lstrip_blocks: true
-# Files with a `.jinja` twin (README.md, .github/CODEOWNERS, .github/workflows/ci.yml,
-# specs/ledger.md, docs/deeper-verification.md, docs/adr/0001-functional-core.md,
-# verification/TRUSTED-BASE.md): Copier writes the rendered twin and skips the plain file. Never list them here, or the project gets neither. A test
+# Files with a `.jinja` twin (README.md, .github/CODEOWNERS, .claude/settings.json,
+# .github/workflows/ci.yml, specs/ledger.md, docs/deeper-verification.md,
+# docs/adr/0001-functional-core.md, verification/TRUSTED-BASE.md): Copier writes the rendered twin
+# and skips the plain file. Never list them here, or the project gets neither. A test
 # keeps each twin in step with its plain file (tests/tools/test_template_files.py); tidy checks the
 # project README. The Lean model and everything that only it uses ship with `formal_model` only.
 _exclude:

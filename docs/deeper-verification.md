@@ -26,7 +26,7 @@ So Python's proof story is architectural. When a rule needs a proof, choose one 
 1. **A verified Rust core via PyO3/maturin.** Move stable, high-consequence semantics there
    (authorization decisions, money and quota calculations, canonicalization, protocol transitions,
    carefully specified parsers) and prove them with Kani, Verus or Aeneas → Lean, as the Rust
-   template does for this same ledger. Keep database orchestration, framework glue and fast-moving
+   template does for this same example. Keep database orchestration, framework glue and fast-moving
    experiments in Python. A Rust theorem does not cover its Python wrapper: test the boundary itself
    (integer ranges, exception translation, serialization, invalid input), return errors rather than
    relying on panics, and treat the maturin build as packaging, not proof.
@@ -108,7 +108,7 @@ is objective, slow-changing and costly to get wrong: see [Should this be proved?
 **Turning it on later:** in the project, `uvx --from 'copier==9.19.1' copier update --defaults
 --data formal_model=true`, then resolve any conflicts and make the gate pass; or copy those files
 and the `lean` job of the CI workflow from the template by hand. Either way, model your own rules
-before you rely on it: the template's model, theorems and spec mutants describe the example ledger.
+before you rely on it: the template's model, theorems and spec mutants describe the bank-account example.
 Then add `lean` to the required checks ([repository-setup.md](repository-setup.md)).
 
 ## Proving the right thing
@@ -137,7 +137,7 @@ business rule that changes in three months is not one.
 guard and a proposer: an unproven stage proposes a value, and a small proven guard clips it, so the
 law holds even when the proposal is garbage. Proofs are large: about 23 lines of proof per line of
 C for seL4 and about 33 for Anthropic's binaries (the article's figures, not re-checked), so keep
-the proven part small. The ledger is already that shape: `decide` is the guard, and the shell only
+the proven part small. The example is already that shape: `decide` is the guard, and the shell only
 proposes commands.
 
 **Proof maintenance.** A broken test says behavior changed; a broken proof says the argument's
@@ -169,7 +169,7 @@ point. [security.md](security.md) and [upgrade-cadence.md](upgrade-cadence.md) h
 
 ## Running examples
 
-Each of these runs in CI on the example ledger. Copy the pattern for your own domain.
+Each of these runs in CI on the bank-account example. Copy the pattern for your own domain.
 
 | Technique | Where | CI job | What it establishes |
 |---|---|---|---|

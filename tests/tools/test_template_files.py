@@ -9,8 +9,10 @@ so it is checked on its own: it renders, its links resolve, and it names no exam
 project will delete.
 """
 
+import json
 import re
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -22,8 +24,12 @@ ROOT = Path(__file__).resolve().parents[2]
 CODEOWNERS = ".github/CODEOWNERS"
 """The ownership file; its plain copy ends with a block the project's twin leaves out."""
 
+SETTINGS = ".claude/settings.json"
+"""The agent permissions; its plain copy also guards `copier.yml`, which no project has."""
+
 TWINS = (
     CODEOWNERS,
+    SETTINGS,
     ".github/workflows/ci.yml",
     "specs/ledger.md",
     "docs/deeper-verification.md",
@@ -152,8 +158,13 @@ def _substitute(text: str, answers: dict[str, str | bool]) -> str:
 
 
 def project_copy(plain: str, text: str) -> str:
-    """What the twin of `plain` must render to: the plain text, less any template-only block."""
-    return text.split(TEMPLATE_ONLY, 1)[0] if plain == CODEOWNERS else text
+    """What the twin of `plain` must render to: the plain text, less what only the template has."""
+    if plain == CODEOWNERS:
+        return text.split(TEMPLATE_ONLY, 1)[0]
+    if plain == SETTINGS:
+        lines = text.splitlines(keepends=True)
+        return "".join(line for line in lines if f"(./{tidy.COPIER_SETTINGS})" not in line)
+    return text
 
 
 def test_the_questions_and_their_defaults() -> None:
@@ -221,6 +232,16 @@ def test_the_project_codeowners_lists_no_excluded_or_template_path() -> None:
     assert "*.jinja " in template_only
 
 
+def test_the_project_settings_guard_no_template_only_path() -> None:
+    always, _ = excluded((ROOT / "copier.yml").read_text())
+    twin = render((ROOT / f"{SETTINGS}.jinja").read_text(), TEMPLATE_ANSWERS)
+    permissions = cast("dict[str, dict[str, list[str]]]", json.loads(twin))["permissions"]
+    rules = [rule for rules in permissions.values() for rule in rules]
+    assert "Edit(./specs/**)" in rules
+    assert [rule for rule in rules if any(f"(./{path})" in rule for path in always)] == []
+    assert f"Edit(./{tidy.COPIER_SETTINGS})" in (ROOT / SETTINGS).read_text()
+
+
 def test_render_handles_names_conditions_and_raw_blocks() -> None:
     answers: dict[str, str | bool] = {"project_name": "x", "flag": False}
     assert render("# {{ project_name }}\n", answers) == "# x\n"
@@ -248,3 +269,27 @@ def test_the_project_readme_names_no_example_file() -> None:
     repository_paths = [path for path in paths if (ROOT / path.split("/")[0]).is_dir()]
     assert repository_paths
     assert [path for path in repository_paths if not (ROOT / path).exists()] == []
+
+
+def domain_noun_lines(name: str) -> list[str]:
+    """Lines whose prose calls the example by the package name, outside `specs/` and `contracts/`.
+
+    After a rename that prose would read as if the example were the new product ("the clinic's
+    rules"), so the template calls the example by its domain instead (bank accounts). The spec and
+    scenarios are owner-owned and leave with the example.
+    """
+    article = rf"\b(?:the|an?|example|same|this)\s+{name}\b(?![/_-]|\.\w)"
+    noun = re.compile(rf"(?i){article}|\b{name}'s\b|\b{name}\s+(?:service|HTTP|reference)\b")
+    found: list[str] = []
+    for path in sorted(ROOT.rglob("*")):
+        shown = path.relative_to(ROOT)
+        skipped = {*tidy.SKIPPED_DIRECTORIES, ".lake", "specs", "contracts"} & set(shown.parts)
+        if not path.is_file() or skipped or path.name == "uv.lock":
+            continue
+        lines = path.read_text(errors="ignore").splitlines()
+        found += [f"{shown}:{n}" for n, line in enumerate(lines, 1) if noun.search(line)]
+    return found
+
+
+def test_prose_calls_the_example_by_its_domain_not_the_package_name() -> None:
+    assert domain_noun_lines(rename_package.CURRENT_NAME) == []

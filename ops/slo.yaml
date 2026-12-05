@@ -1,4 +1,4 @@
-# Service level objectives for the ledger service. Placeholders: Google's defaults, not targets
+# Service level objectives for the example's service. Placeholders: Google's defaults, not targets
 # measured on this service (docs/slo.md). Plain YAML; nothing reads it automatically yet.
 service: ledger
 owner: "@pingu1m"            # the owner of specs/ledger.md approves changes (docs/team.md)

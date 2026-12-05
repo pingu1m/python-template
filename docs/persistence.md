@@ -60,7 +60,14 @@ what 11 and 12 of its 25 engineers used (study).
   Payload fields a reader doesn't know are ignored, so a newer writer's additions don't break it.
 - In-place changes are additions with defaults only; never rename (guideline: Young). A rename or
   removal is a new `event_version` with an upcaster (official: `eventsourcing`'s
-  `upcast_vX_vY`).
+  `upcast_vX_vY`). So is an added field that an old reader would misread by ignoring it: if a
+  booking gains `channel` and a reader that drops it would treat a desk booking as an online one,
+  bump the version; if ignoring it keeps the old meaning (a free-text note), add it in place.
+- Versions are per event type: `CURRENT_VERSIONS` in `upcast.py` maps each type to the version
+  `encode` writes, and each `upcast` case matches one type at one version. Bumping one event adds
+  one case (the old version upcast to the new event with the default that keeps its old meaning)
+  and a new corpus folder (`contracts/events/<domain>/v2/`) holding streams that mix both
+  versions; the other events keep version 1.
 - Copy-and-replace is the last resort and needs an ADR: copied events reach projections as new
   ones and can repeat side effects such as an email or a charge (guideline: Young).
 - Snapshots: none while streams are short. A snapshot must carry the core's schema version and be

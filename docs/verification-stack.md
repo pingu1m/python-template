@@ -38,7 +38,7 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 |---|---|---|
 | Every edit (Claude Code hook) | `ruff format`, `ruff check` | well under a second |
 | Agent tries to stop (hook) | Ruff, basedpyright, all tests, Import Linter, tidy, spec-evidence | about 4 s |
-| End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | under 10 s |
+| End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | about 9 s warm, up to 14 s on a first run |
 | Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `mutants` (PRs, changed files), `crosshair` (non-blocking), `lean` with the Lean model (model, proofs, witnesses, axioms, spec mutants, scenarios and differential test against the model), then `evidence` (bundles every job's result) | under a minute each |
 | Merge | CODEOWNERS review on protected paths; required checks; merge queue | human |
 | After merge (build it, see [trusted-merge.md](trusted-merge.md)) | random audits, deep verification queue, runtime monitors | async |
@@ -62,7 +62,7 @@ of change needs.
 Report every symbolic or proof outcome as one of `proved`, `bounded-only`, `searched-clean`,
 `counterexample`, `timeout`, `unsupported` or `skipped`. A timeout is not a pass. Report every
 proof result as "proved X about Y, trusting Z": for example, "proved `deposit_conserves` about the
-Lean model, trusting Lean's kernel and the theorem statement", never "the ledger is proved". The
+Lean model, trusting Lean's kernel and the theorem statement", never "the example is proved". The
 trusted base of each spec check is in
 [`verification/TRUSTED-BASE.md`](../verification/TRUSTED-BASE.md).
 

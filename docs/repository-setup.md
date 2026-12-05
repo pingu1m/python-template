@@ -87,8 +87,10 @@ that reads `verified` stays safe even when `main` goes red. The real options:
 **A solo project:** GitHub refuses `gh pr review --approve` on your own PR, so with one person
 nobody can record an approval and "require review from code owners" can't be on. Until a second
 person or an agent identity (step 5) exists, the owner's merge of a spec PR is the approval; say so
-in the PR. Steps 4, 9, 10 and 13 also need a public repository or a paid plan; on a free private
-one they wait.
+in the PR. The same holds in lane D (a migration, a stored-event change, a gate): write
+`Human reviewer: solo owner` and the "Why this is correct" paragraph yourself before merging,
+naming the evidence you checked; the agent never drafts it. Steps 4, 9, 10 and 13 also need a
+public repository or a paid plan; on a free private one they wait.
 
 ## Starting a new project
 
@@ -120,7 +122,9 @@ CI's `mutants` job, the template's code has no surviving mutant.
 **2. The spec PR:** add your spec as a new file, named after your domain, from
 `specs/_template.md` with `**Status:** draft`, and your scenarios in `contracts/<domain>/`. A
 draft's evidence that doesn't exist yet is reported as pending, so this PR is green before the
-implementation exists ([spec-governance.md](spec-governance.md#the-spec-package)). Keep the
+implementation exists ([spec-governance.md](spec-governance.md#the-spec-package)). The event
+corpus (`contracts/events/<domain>/`) waits for step 3, with the code that writes it: replay-check
+fails a draft spec that has one. Keep the
 example spec (renamed to `specs/<package>.md`) and its scenarios until step 3: the example's tests
 check against them. No two specs may cite the same test, so the new spec names its own. The example
 holds `specs/<package>.md`, `contracts/<package>/` and `contracts/events/<package>/` until step 3,
@@ -155,6 +159,7 @@ finds anything left.
 | The skill eval | `evals/decider-core/tasks.json`, `tests/tools/test_skill_eval.py`, `.claude/skills/decider-core/SKILL.md` | Rewrite the three tasks, the test's example diff and the skill's worked example for your domain |
 | The issue form | `.github/ISSUE_TEMPLATE/change-request.yml` | Its `area` example uses placeholders; add your domain's paths if you like |
 | The owner | `.github/CODEOWNERS` (Copier fills it in) and the spec header | Use the same owner in both |
+| Example words in prose | anywhere tidy doesn't look: `ARCHITECTURE.md`'s codemap, the `curl` lines in `docs/release.md`, endpoint names in `docs/persistence.md`, task ids in `evals/README.md` | Tidy lists stale paths, not bare file names or words. Before the implementation PR, run `git grep -n -i -e account -e deposit -e withdraw -e balance` and rewrite or delete each hit that still describes the example |
 
 **Replacing the example corpus and migration once.** Tidy keeps `migrations/` and the corpus
 files append-only against `origin/main`, and Copier puts the template's on `main` in the first

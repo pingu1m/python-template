@@ -1,7 +1,7 @@
 import Lake
 open Lake DSL
 
-/-! The ledger's reference model in Lean: definitions, proofs, and an executable oracle that the
+/-! The example's reference model in Lean: definitions, proofs, and an executable oracle that the
 implementation is differentially tested against. No dependencies beyond Lean core. -/
 
 package «ledger-model»

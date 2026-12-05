@@ -1,11 +1,11 @@
 /-!
-# The ledger reference model
+# The reference model of the example (bank accounts)
 
 The rules of `specs/ledger.md`, written as directly as possible over natural numbers. This model is
 independent of the implementation: it is the spec made executable and provable. `Proofs.lean` proves
 its laws; `Main.lean` runs it as an oracle that the implementation is compared against
 (`crates/domain/tests/it/lean_oracle.rs` in the Rust template, `tests/core/test_lean_oracle.py` in
-the Python template). Both templates carry this directory unchanged.
+the Python template). A project that replaces the example models its own rules here.
 -/
 
 namespace Ledger

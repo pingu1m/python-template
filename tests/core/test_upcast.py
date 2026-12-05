@@ -5,6 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from ledger.core import (
+    CURRENT_VERSIONS,
     MAX_MINOR_UNITS,
     AccountClosed,
     AccountOpened,
@@ -91,3 +92,14 @@ def test_the_edges_of_the_range_are_readable() -> None:
     largest = StoredEvent("Withdrew", 1, {"at": MAX_MINOR_UNITS, "amount": MAX_MINOR_UNITS})
     assert upcast(largest) == Withdrew(CommandId(MAX_MINOR_UNITS), Amount(MAX_MINOR_UNITS))
     assert upcast(StoredEvent("AccountOpened", 1, {"at": 0})) == AccountOpened(CommandId(0))
+
+
+def test_each_event_type_carries_its_own_current_version() -> None:
+    samples = [
+        AccountOpened(CommandId(1)),
+        deposited(2, 3),
+        withdrew(4, 1),
+        AccountClosed(CommandId(5)),
+    ]
+    written = {encode(event).event_type: encode(event).event_version for event in samples}
+    assert written == CURRENT_VERSIONS

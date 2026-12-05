@@ -109,7 +109,7 @@
     }
   },
   "info": {
-    "summary": "An event-sourced example ledger.",
+    "summary": "An event-sourced bank-account example.",
     "title": "ledger",
     "version": "1"
   },
@@ -227,7 +227,7 @@
                 }
               }
             },
-            "description": "The ledger's rules refuse the command."
+            "description": "The example's rules refuse the command."
           },
           "500": {
             "content": {

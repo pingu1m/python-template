@@ -19,7 +19,7 @@ Then, in a clone:
 
 ```bash
 uv sync --locked                       # Python 3.14 and every pinned tool, from uv.lock
-uv run python -m tools.gate ci         # every gate, under ten seconds
+uv run python -m tools.gate ci         # every gate: about 9 s warm, up to 14 s the first time
 ```
 
 ## 2. Run the gate

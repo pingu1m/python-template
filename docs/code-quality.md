@@ -23,7 +23,7 @@ improve real agent PRs is unmeasured.
   can tell which names are meant as constants, so that one is review.
 - A name says what a thing **is** or **does** in the domain: `Amount`, `decide`, `InsufficientFunds`.
 - No weasel words: `Manager`, `Service`, `Helper`, `Util`, `Handler` as a class name, `Data`,
-  `Info`. If you can't name it without one, the responsibility isn't clear yet. The ledger's
+  `Info`. If you can't name it without one, the responsibility isn't clear yet. The example's
   application step is a function called `handle`, not a `LedgerService`. (Guideline:
   Microsoft's M-WEASEL-WORDS.)
 - Give distinct things distinct names even when Python's namespaces would allow reuse: the
@@ -158,7 +158,7 @@ make the caller handle. The tool behavior below was probed against this repo's c
 0.17.6, basedpyright `recommended`, December 2026); sources in [sources.md](sources.md).
 
 - Business outcomes are values: return a union of frozen dataclasses, each with a stable `code`,
-  and let the type checker force the caller to handle it. The ledger never raises for a rejected
+  and let the type checker force the caller to handle it. The example never raises for a rejected
   command. basedpyright fails a caller that reads a field without narrowing first.
 - Handle an outcome with `match`, one `case` per variant. Never `case _:` (or a defaulting `else`)
   on an outcome or error union: basedpyright's `reportMatchNotExhaustive` then passes silently when
@@ -253,7 +253,7 @@ file. They are conventions; no study stands behind any of these numbers:
   (study).
 
 Clippy's maintainers retreated from "cognitive complexity" because it can't be measured well. When
-a limit fires, look: usually the function does two jobs (the ledger's `_decide_open`,
+a limit fires, look: usually the function does two jobs (the example's `_decide_open`,
 `_decide_deposit` and `_decide_withdraw` are three functions, not one, for that reason). If it truly doesn't, suppress the one line with a reason. Then:
 
 - Extract when the piece has a name that says what it does and one cohesive job. If the name would

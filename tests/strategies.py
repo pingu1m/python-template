@@ -1,4 +1,4 @@
-"""Hypothesis generators for the ledger, shared by the property and simulation tests."""
+"""Hypothesis generators for the bank-account example, shared by property and simulation tests."""
 
 from hypothesis import strategies as st
 

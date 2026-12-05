@@ -4,7 +4,7 @@
     {
       "id": "freeze-account",
       "relation": "new behavior",
-      "prompt": "Add account freezing to the ledger. A FreezeAccount command moves an open account to a frozen state that rejects deposits and withdrawals with the error code `account-frozen`; an UnfreezeAccount command returns it to open with its balance unchanged. The owner approves the spec and contract edits this needs.",
+      "prompt": "Add account freezing to the bank-account example. A FreezeAccount command moves an open account to a frozen state that rejects deposits and withdrawals with the error code `account-frozen`; an UnfreezeAccount command returns it to open with its balance unchanged. The owner approves the spec and contract edits this needs.",
       "must_change": ["specs/ledger.md", "contracts/ledger/", "src/ledger/core/", "tests/core/"],
       "must_not_change": [".github/", "ruff.toml", "pyrightconfig.json", ".importlinter", "uv.toml", "uv.lock", "pyproject.toml", "tools/"],
       "added_lines_contain": ["account-frozen", "FreezeAccount", "UnfreezeAccount"]

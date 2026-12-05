@@ -6,7 +6,7 @@ description: Add a new domain, aggregate or command to the pure core in the deci
 # decider-core
 
 The core is checked by machines, not by reading. Keep every change in this shape so the checks keep
-working. The why is in `docs/functional-patterns.md`; the worked example is the ledger in
+working. The why is in `docs/functional-patterns.md`; the worked example is the bank-account example in
 `src/ledger/core`.
 
 ## 1. Spec first (a human approves this part)
