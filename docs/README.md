@@ -18,6 +18,7 @@ Every page says what is **in the template today** and what you **build or config
 | [spec-governance.md](spec-governance.md) | Humans own meaning: how specs are written, validated and reviewed, and why the spec is the weak point |
 | [repository-setup.md](repository-setup.md) | The GitHub and identity settings a new project must configure (not possible from inside the repo) |
 | [ci-budget.md](ci-budget.md) | Keeping verification fast and affordable at high PR volume |
+| [delivery-metrics.md](delivery-metrics.md) | DORA's five metrics, whether fast merges stick, roll back first, measuring agent work |
 | [test-quality.md](test-quality.md) | Telling strong tests from weak ones: mutation over coverage, the tidy test checks, Hypothesis settings, CrossHair limits, what studies say about LLM-written tests |
 | [deeper-verification.md](deeper-verification.md) | Python's proof boundary, the running examples (simulation, CrossHair, mutation) and what building them taught us |
 | [agent-setup.md](agent-setup.md) | Skills, MCP servers, hooks, parallel agents and model routing |

@@ -15,6 +15,8 @@ uv run python -m tools.gate --help        # the single checks: tidy, spec-eviden
 ```
 
 The gate takes a few seconds. Run it once per feature or milestone; the hooks cover each edit.
+For a multi-step task, write the plan to a file first; at the end, check the diff against it.
+Policies: [skills](docs/agent-setup.md#skills), [delivery metrics](docs/delivery-metrics.md).
 
 ## While iterating
 

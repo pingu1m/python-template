@@ -46,9 +46,8 @@ Plan with your own rates.
 | Scoping | Mutation on changed modules only; CrossHair on the laws, not the whole package | None for the changed code; unchanged code relies on earlier runs |
 | Probabilistic omission | Predictive test selection; bounded Hypothesis, simulation and symbolic budgets | Some; never in place of a required check |
 
-Evidence for the numbers: Meta's predictive test selection halved test cost while keeping over
-99.9% of faulty changes caught; Anthropic reports agentic coding multiplied its CI jobs 25x in six
-months.
+The evidence for test selection and caches is under
+[Budget at high PR volume](#budget-at-high-pr-volume).
 
 ## Never count these as merge evidence
 
@@ -73,3 +72,87 @@ months.
 - Checks that run after merge can't vouch for a change retroactively. Keep a "last fully verified"
   marker: nothing deploys until its deep checks pass; a failure freezes everything built on the
   change, bisects, and reverts or quarantines it.
+
+## Budget at high PR volume
+
+### Targets
+
+- Keep the required gate at or under **10 minutes wall time**, and track the **p95** as well as
+  the median. The 10 minutes is guidance, not an experiment: DORA puts an "upper limit of about
+  10 minutes" on commit-stage feedback (official), XP's ten-minute build is practitioner advice
+  (guideline), and Meta designed its test selection to report within 10 minutes (study,
+  self-reported). Google found no magic threshold: every cut helps, and predictability matters on
+  its own, because developers decide whether to switch tasks by how long they *expect* a build to
+  take (study: Jaspan and Green, IEEE Software 2023, read through a summary).
+- Agents raise the volume, not the design: Anthropic reports 25x more CI jobs in six months from
+  agentic coding, and had to rebuild its test-impact service to keep up (vendor report on its own
+  CI). Budget the **queue** (wait from enqueue to merge, p50 and p95), not only each job.
+
+### The shape large operators use
+
+Google, Meta, Uber, BMW, GitHub and Shopify all run the same three stages (study, mostly
+self-reported):
+
+| Stage | What runs | In this template |
+|---|---|---|
+| Fast pre-merge gate | Selected checks; slow, heavy and flaky tests move off the blocking path | `pull_request`: `gate`, `lean`, `mutants` (changed files only); `crosshair` never blocks |
+| Merge queue | The gate again, on the PR plus every PR ahead of it | `merge_group`: `gate`, `lean`, `crosshair` |
+| Full post-merge run | Everything selection skipped; a failure triggers bisect and revert | `push` to `main`: the same jobs; see [Batching and deferred checks](#batching-and-deferred-checks) |
+
+The suite is small enough to run in full before merge, so nothing is selected yet and the
+post-merge run repeats the gate. The template has no scheduled jobs; deep checks (mutation over
+the whole package, long Hypothesis or CrossHair runs) belong on a schedule, never on the PR path.
+
+### Jobs and timeouts
+
+Every job in `.github/workflows/ci.yml` has `timeout-minutes`. Measured on the last 15 successful
+runs (2026-12-04, wall time per job, setup included):
+
+| Job | Required | `timeout-minutes` | Measured |
+|---|---|---|---|
+| `gate` | yes | 10 | 24–33 s, median 26 s |
+| `lean` | yes | 10 | 34–50 s |
+| `mutants` | once PRs are flowing ([setup](repository-setup.md)) | 15 | 11–37 s (pull requests only) |
+| `crosshair` | no (`continue-on-error`) | 10 | 11–19 s |
+
+`mutants` keeps its 15-minute ceiling: a large diff mutates more code, and the measured runs are
+far below 10 minutes.
+
+### Levers, in order
+
+1. **Test selection** is the biggest lever once the suite is big. Meta runs under a third of the
+   dependency-selected tests, halves test cost and still catches over 99.9% of faulty changes
+   (study, self-reported). It works only because a full post-merge run catches what selection
+   missed: Google's fixed per-commit budget caught only 40% of failing commits before merge
+   (study). Never count selection as merge evidence (below).
+2. **Caches** cut 10–30% of wall time at the median in independent reports, not the 2–8x vendors
+   quote (study, self-reported). Reuse is safe only for reproducible builds; let **only CI on
+   `main` write a shared cache**, and PR and agent jobs read it (official: Bazel's docs).
+3. **Shard** only when a stage breaks its budget, and split by measured duration.
+
+### Flaky tests (policy to adopt when flakes appear)
+
+The template's tests have no retries; a flake is a bug. When flakes appear, do what Uber and Slack
+describe (study, self-reported):
+
+- Detect automatically: a test that fails, then passes an identical retry, is flaky; so is one
+  that fails once in a sliding window of recent runs.
+- Move it off the blocking path but **keep running it**, and file it to the owning team (from
+  `CODEOWNERS`) automatically.
+- Bring it back automatically after N consecutive passes. No source gives N; pick one and write
+  it down.
+- Never quarantine critical tests: spec properties, laws, contract scenarios and the Lean oracle
+  test.
+
+### Merge queue and revert (recommendations)
+
+- At 1,000 PRs a day (about 42 an hour) with 10-minute CI, one build at a time clears about 6 an
+  hour. Raise the queue's **build concurrency** and **merge group size** as volume grows; GitHub
+  allows 1–100 of each (official: GitHub docs). Uber's serial-queue simulation shows why (study).
+- Keep "Only merge non-failing pull requests" on until flakes stall the queue.
+- Revert automatically after merge only on **evidence**: rerun to rule out a flake, find the
+  culprit, then open a revert PR through the same queue. Plain bisection of a failed batch often
+  blames the wrong PR; Google's SafeRevert reverts only when CI has enough evidence of the culprit
+  (study, ICST 2024).
+- Track two cost numbers: runner-minutes per merged PR, and builds per merged PR (Uber's metric,
+  which shows retries, re-queues and speculation).
