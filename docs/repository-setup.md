@@ -90,22 +90,24 @@ The tool replaces the package name in all three spellings (`ledger`, `Ledger`, `
 tracked file and moves every path that contains it: the package, tests, workflows, CODEOWNERS,
 `.claude/settings.json`, the Dockerfile, environment variables, telemetry names, the spec, the
 scenarios, the API contract, the event corpus, the Lean model and the docs. It leaves the
-migrations alone (append-only; they don't name the package) and lists the old corpus paths in
-`append-only-bootstrap.txt` under `.github/`, the owner's allowance that lets tidy accept their deletion
-(below). It refuses to run on a dirty working tree and prints any file that still names the old
+migrations alone (append-only; they don't name the package) and lists each example corpus file,
+under its old and its new path, in `append-only-bootstrap.txt` under `.github/`: the owner's
+allowance that lets tidy accept their deletion now and when the example domain goes (below). It refuses to run on a dirty working tree and prints any file that still names the old
 package. The test-database variables (`TEST_DATABASE_URL`, `TEST_DATABASE_REQUIRED`) and the CI
 Postgres user carry no package name, so nothing there needs renaming. Mutation testing skips
 files that were only moved and re-tests the ones whose text changed; with the database set, as in
 CI's `mutants` job, the template's code has no surviving mutant.
 
-**2. The spec PR:** write `specs/<domain>.md` from `specs/_template.md` with `**Status:** draft`
-and your scenarios in `contracts/<domain>/`. A draft's evidence that doesn't exist yet is reported
-as pending, so this PR is green before the implementation exists
-([spec-governance.md](spec-governance.md#the-spec-package)). Delete the example spec and scenarios
-in the same PR.
+**2. The spec PR:** add your spec as a new file, named after your domain, from
+`specs/_template.md` with `**Status:** draft`, and your scenarios in `contracts/<domain>/`. A
+draft's evidence that doesn't exist yet is reported as pending, so this PR is green before the
+implementation exists ([spec-governance.md](spec-governance.md#the-spec-package)). Keep the
+example spec (renamed to `specs/<package>.md`) and its scenarios until step 3: the example's tests
+check against them. No two specs may cite the same test, so the new spec names its own.
 
 **3. The implementation PR:** replace the example domain, write the evidence the spec names, and
-set the spec to `approved`; from then on spec-evidence is strict. Replace each item below, or
+set the spec to `approved`; from then on spec-evidence is strict. Delete the example spec and
+scenarios with the example code. Replace each item below, or
 delete it; keep the shape. When you delete an example file, tidy lists every doc that still names
 it: that list is the docs to update.
 
@@ -114,7 +116,7 @@ it: that list is the docs to update.
 | The domain code | `src/<package>/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
 | The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency; `tests/core/test_purity.py` keeps scanning your core |
 | The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own `0001` |
-| The event corpus | `contracts/events/<package>/` | Delete the example corpus files (they are in the allowance after the rename) and add your own, with their `expected-state.json` |
+| The event corpus | `contracts/events/<package>/` | Delete the example corpus files (the rename put them in the allowance) and add your own, with a new `expected-state.json` |
 | The API contract | `contracts/api/<package>.openapi.json` | Regenerate it with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` |
 | The rejection codes | the code table in `docs/operations.md` | One row per error code; `tests/tools/test_error_codes.py` fails when the table and the core disagree |
 | Telemetry and SLOs | instrument names in `src/<package>/shell/telemetry.py` and its tests, `ops/slo.yaml` | Keep the names and the SLO metrics in step |
@@ -127,10 +129,10 @@ it: that list is the docs to update.
 **Replacing the example corpus and migration once.** Tidy keeps `migrations/` and the corpus
 files append-only against `origin/main`, and Copier puts the template's on `main` in the first
 commit. So the owner lists the example paths to delete in `append-only-bootstrap.txt` under
-`.github/` (one path per line, a trailing `/` covers a folder; the rename writes the corpus entries). Tidy
-then accepts deleting a listed path, never editing one, and fails as soon as a listed path exists
-again, so the allowance can't cover the project's own files later. It lives under `.github/`, so
-CODEOWNERS routes it to the owner. Delete the file once the bootstrap PRs are merged.
+`.github/` (one exact file path per line; no folders, so the project's own corpus files beside them stay
+protected; the rename writes the corpus entries). Tidy then accepts deleting a listed file, never
+editing one. The file lives under `.github/`, so CODEOWNERS routes it to the owner and agents
+can't edit it (`.claude/settings.json`). Delete it once the example domain is gone.
 
 **If you don't keep the Lean model:** delete `verification/`, `tests/core/test_lean_oracle.py`,
 the `lean` job in `.github/workflows/ci.yml` and `lean` in the `evidence` job's `needs` and

@@ -8,8 +8,9 @@ name the middle one is CamelCase) in every tracked text file, and moves every tr
 contains it: the package, the spec, the scenarios, the API contract, the event corpus, the Lean
 model, environment variables, telemetry names and docs alike, and this file too, so it can run
 again. The migrations are append-only and name no package, so they are left alone. Moving the
-event corpus deletes its old paths, which tidy refuses unless the owner allows it, so the old
-paths are written to tidy's `BOOTSTRAP_ALLOWANCE` for the owner to review with the rest.
+event corpus deletes its old paths, which tidy refuses unless the owner allows it, so the old and
+the new paths of each example corpus file are written to tidy's `BOOTSTRAP_ALLOWANCE` for the owner
+to review: the old ones go in this PR, the new ones when the example domain is replaced.
 
 Afterwards run `uv lock` (owner-approved), `uv run ruff format .` and the gate, and commit the
 result as one PR (docs/repository-setup.md#starting-a-new-project).
@@ -57,7 +58,7 @@ def name_problem(new: str, old: str = CURRENT_NAME) -> str | None:
 
 
 def rename(root: Path, new: str, old: str = CURRENT_NAME) -> list[str]:
-    """Rename `old` to `new` across the repository at `root`; return the old corpus paths moved."""
+    """Rename `old` to `new` across the repository; return each moved corpus file's two paths."""
     tracked = _git(root, "ls-files", "-z").split("\0")
     moved_corpus: list[str] = []
     for shown in filter(None, tracked):
@@ -72,7 +73,7 @@ def rename(root: Path, new: str, old: str = CURRENT_NAME) -> list[str]:
             (root / target).parent.mkdir(parents=True, exist_ok=True)
             _ = _git(root, "mv", shown, target)
             if shown.startswith(tidy.APPEND_ONLY_DIRS) and tidy.is_append_only(shown):
-                moved_corpus.append(shown)
+                moved_corpus += [shown, target]
     _remove_empty_folders(root)
     _allow_deletion(root, moved_corpus)
     return moved_corpus
@@ -91,7 +92,7 @@ def _allow_deletion(root: Path, paths: list[str]) -> None:
         return
     allowance = root / tidy.BOOTSTRAP_ALLOWANCE
     allowance.parent.mkdir(parents=True, exist_ok=True)
-    header = "# Example paths deleted once at setup; owner-approved (tools/tidy.py).\n"
+    header = "# Example files a new project may delete once; owner-approved (tools/tidy.py).\n"
     kept = allowance.read_text() if allowance.exists() else header
     _ = allowance.write_text(kept + "".join(f"{path}\n" for path in paths))
 
@@ -124,7 +125,7 @@ def main(argv: list[str]) -> int:
     left = _git(ROOT, "grep", "-il", CURRENT_NAME, check=False).split()
     report = [
         f"renamed `{CURRENT_NAME}` to `{argv[0]}`",
-        f"{len(moved)} old corpus paths listed in {tidy.BOOTSTRAP_ALLOWANCE} for the owner",
+        f"{len(moved)} example corpus paths listed in {tidy.BOOTSTRAP_ALLOWANCE} for the owner",
         f"files still naming `{CURRENT_NAME}`, to review by hand: {', '.join(left) or 'none'}",
         "next: `uv lock`, `uv run ruff format .`, `uv run python -m tools.gate ci`",
     ]

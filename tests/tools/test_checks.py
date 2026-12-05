@@ -345,7 +345,12 @@ def test_the_bootstrap_allowance_lets_listed_example_files_be_deleted(tmp_path: 
     (root / "migrations" / "0001.sql").unlink()
     for path in (root / "contracts" / "events" / "v1").iterdir():
         path.unlink()
-    _allow(root, "migrations/0001.sql", "contracts/events/v1/")
+    _allow(
+        root,
+        "migrations/0001.sql",
+        "contracts/events/v1/0001.json",
+        "contracts/events/v1/expected-state.json",
+    )
     assert tidy.check_append_only(root, "main") == []
 
 
@@ -354,7 +359,7 @@ def test_the_bootstrap_allowance_lets_listed_example_files_be_deleted(tmp_path: 
     [
         pytest.param("edit", "append-only", id="an edit stays refused"),
         pytest.param("unlisted", "append-only", id="an unlisted deletion stays refused"),
-        pytest.param("recreated", "exists; it covers deleted", id="a listed path that exists"),
+        pytest.param("folder", "append-only", id="a folder entry covers nothing"),
     ],
 )
 def test_the_bootstrap_allowance_covers_only_deleted_listed_paths(
@@ -369,7 +374,8 @@ def test_the_bootstrap_allowance_covers_only_deleted_listed_paths(
             (root / "migrations" / "0001.sql").unlink()
             (root / "contracts" / "events" / "v1" / "0001.json").unlink()
         case _:
-            pass
+            _allow(root, "migrations/0001.sql", "contracts/events/v1/")
+            (root / "contracts" / "events" / "v1" / "0001.json").unlink()
     problems = tidy.check_append_only(root, "main")
     assert any(problem in line for line in problems), problems
 

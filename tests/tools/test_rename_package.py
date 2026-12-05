@@ -55,7 +55,10 @@ def test_every_spelling_is_replaced() -> None:
 def test_rename_moves_paths_and_keeps_the_migrations(tmp_path: Path) -> None:
     root = _project(tmp_path)
     moved = rename_package.rename(root, NEW, OLD)
-    assert moved == [f"contracts/events/{OLD}/v1/0001.json"]
+    assert moved == [
+        f"contracts/events/{OLD}/v1/0001.json",
+        "contracts/events/room_hire/v1/0001.json",
+    ]
     assert (root / "src/room_hire/__init__.py").read_text() == "from room_hire.core import x\n"
     assert (root / "src/room_hire/app.py").read_text() == 'URL = "ROOM_HIRE_DATABASE_URL"\n'
     assert (root / "contracts/events/room_hire/v1/0001.json").exists()
@@ -64,6 +67,11 @@ def test_rename_moves_paths_and_keeps_the_migrations(tmp_path: Path) -> None:
     assert (root / "migrations/0001_events.sql").read_text() == f"-- {OLD} stays\n"
     assert tidy.check_append_only(root, "main") == []
     assert tidy.check_doc_paths(root) == []
+    _git(root, "add", "--all")
+    _git(root, "commit", "--quiet", "--message", "renamed")
+    _git(root, "branch", "renamed")
+    (root / "contracts/events/room_hire/v1/0001.json").unlink()
+    assert tidy.check_append_only(root, "renamed") == []
 
 
 @pytest.mark.parametrize(

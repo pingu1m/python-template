@@ -22,8 +22,8 @@
   ever added, never modified or deleted, compared with the merge base of `BASE_REF`; an
   `expected-state.json` there may gain keys but never change or lose one. A README there is prose
   and stays editable. A new project replaces the template's example corpus and migration once:
-  the owner lists those paths in `BOOTSTRAP_ALLOWANCE`, which lets them be deleted (never edited)
-  and fails as soon as a listed path exists again (docs/repository-setup.md#starting-a-new-project).
+  the owner lists those files in `BOOTSTRAP_ALLOWANCE`, which lets them be deleted, never edited
+  (docs/repository-setup.md#starting-a-new-project).
 """
 
 import ast
@@ -146,7 +146,7 @@ CORPUS_SUFFIX = ".json"
 """The event and expected-state files of the golden corpus."""
 
 BOOTSTRAP_ALLOWANCE = ".github/append-only-bootstrap.txt"
-"""The owner's one-time list of template example paths a new project may delete, one per line."""
+"""The owner's one-time list of template example files a new project may delete, one per line."""
 
 GROWING_FILE = "expected-state.json"
 """The one file name in an append-only directory that grows: a new corpus file adds its key."""
@@ -198,18 +198,14 @@ def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:
         *APPEND_ONLY_DIRS,
     )
     allowed = bootstrap_allowance(root)
-    problems = [
-        f"{BOOTSTRAP_ALLOWANCE}: `{entry}` exists; it covers deleted paths only, drop the line"
-        for entry in allowed
-        if _holds_a_file(root / entry)
-    ]
+    problems: list[str] = []
     for line in (changed or "").splitlines():
         status, _, path = line.partition("\t")
         if not is_append_only(path):
             continue
         if status == "M" and Path(path).name == GROWING_FILE:
             problems += _growing_file_problems(root, base, path)
-        elif not (status == "D" and _allowed(path, allowed)):
+        elif not (status == "D" and path in allowed):
             problems.append(f"{path}: append-only; add a new file instead of changing this one")
     return problems
 
@@ -220,21 +216,10 @@ def is_append_only(path: str) -> bool:
 
 
 def bootstrap_allowance(root: Path) -> list[str]:
-    """The paths the owner allows a new project to delete once; a trailing `/` covers a folder."""
+    """The files the owner allows a new project to delete once, one exact path per line."""
     path = root / BOOTSTRAP_ALLOWANCE
     lines = path.read_text().splitlines() if path.exists() else []
     return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
-
-
-def _holds_a_file(path: Path) -> bool:
-    """Whether `path` is a file, or a folder with a file in it (git keeps no empty folders)."""
-    return path.is_file() or any(found.is_file() for found in path.glob("**/*"))
-
-
-def _allowed(path: str, allowed: list[str]) -> bool:
-    return any(
-        path == entry or (entry.endswith("/") and path.startswith(entry)) for entry in allowed
-    )
 
 
 def _growing_file_problems(root: Path, base: str, path: str) -> list[str]:

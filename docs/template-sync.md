@@ -39,9 +39,10 @@ uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/py
 - **The SSH URL, not `gh:pingu1m/python-template`.** Copier expands `gh:` to an HTTPS URL, which
   fails for a private repository unless git has stored HTTPS credentials (`could not read
   Username`). The SSH URL uses your SSH key, like `git clone` does.
-- **`--vcs-ref HEAD` until the owner tags a release.** Without `--vcs-ref`, Copier picks the
-  latest tag and fails while none exists. Once `v0.1.0` exists, use `--vcs-ref v0.1.0` (or drop
-  the flag to get the latest tag) so the project records a release `copier update` can move from.
+- **`--vcs-ref HEAD` until the owner tags a release.** No tag exists yet, so `--vcs-ref v0.1.0`
+  fails; `HEAD` is the default branch's latest commit (without the flag Copier also falls back to
+  it while there is no tag). Once `v0.1.0` exists, use `--vcs-ref v0.1.0`, or drop the flag to get
+  the latest tag, so the project records a release `copier update` can move from.
 - **Generate from the URL, never from a local clone.** `.copier-answers.yml` records the source
   as `_src_path`; a local path there means `copier update` can't find the template later.
 - `uvx --from 'copier==9.19.1' copier` runs the pinned Copier on any uv version; older uv
