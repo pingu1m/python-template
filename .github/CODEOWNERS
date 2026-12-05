@@ -10,6 +10,15 @@
 /AGENTS.md             @pingu1m
 /CLAUDE.md             @pingu1m
 /_typos.toml           @pingu1m
+# Agent config and update-bot policy: the paths attacks arrive through (docs/security.md).
+/.mcp.json             @pingu1m
+/.codex/               @pingu1m
+/.gemini/              @pingu1m
+/.cursor/              @pingu1m
+/.vscode/              @pingu1m
+/renovate.json         @pingu1m
+# Accepted decisions: only a human sets an ADR to accepted.
+/docs/adr/             @pingu1m
 # The gates themselves: changing these could switch a guarantee off.
 /tools/                @pingu1m
 /evals/                @pingu1m

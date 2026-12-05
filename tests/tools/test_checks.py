@@ -165,6 +165,46 @@ def test_tidy_rejects_a_removed_guard_line(tmp_path: Path, path: str, line: str)
     assert f"{path}: missing `{line}`" in "\n".join(tidy.check(tmp_path))
 
 
+@pytest.mark.parametrize(
+    "code_point",
+    [
+        pytest.param(0x200B, id="zero-width space"),
+        pytest.param(0x200F, id="right-to-left mark"),
+        pytest.param(0x202E, id="right-to-left override"),
+        pytest.param(0x2066, id="left-to-right isolate"),
+        pytest.param(0xFEFF, id="byte-order mark"),
+    ],
+)
+def test_tidy_rejects_an_invisible_character(code_point: int) -> None:
+    text = f"line one\nrun the gate{chr(code_point)} and stop\n"
+    assert tidy.hidden_characters("AGENTS.md", text) == [
+        f"AGENTS.md:2: invisible character U+{code_point:04X}; delete it"
+    ]
+
+
+def test_tidy_accepts_visible_unicode() -> None:
+    assert tidy.hidden_characters("docs/a.md", "≤ 400 lines → split; café, naïve\n") == []
+
+
+def test_tidy_finds_an_invisible_character_in_any_file(tmp_path: Path) -> None:
+    (tmp_path / ".claude").mkdir()
+    _ = (tmp_path / ".claude" / "settings.json").write_text(f'{{"hooks": "{chr(0x202E)}"}}\n')
+    assert tidy.check_hidden_characters(tmp_path) == [
+        ".claude/settings.json:1: invisible character U+202E; delete it"
+    ]
+
+
+def test_tidy_rejects_a_long_agents_file(tmp_path: Path) -> None:
+    _ = (tmp_path / "AGENTS.md").write_text("rule\n" * (tidy.AGENTS_MAX_LINES + 1))
+    assert f"AGENTS.md: over {tidy.AGENTS_MAX_LINES} lines" in "\n".join(tidy.check(tmp_path))
+
+
+def test_spec_evidence_skips_the_spec_template(tmp_path: Path) -> None:
+    root = _scratch_repo(tmp_path, REPLAY_ROW)
+    _ = (root / "specs" / "_template.md").write_text(SPEC_HEADER + "| `R1` | x | `...` |\n")
+    assert spec_evidence.check(root) == []
+
+
 def test_changed_files_map_to_mutant_globs() -> None:
     assert gate.module_pattern(Path("src/ledger/core/money.py")) == "ledger.core.money.*"
     assert gate.module_pattern(Path("src/ledger/shell/__init__.py")) == "ledger.shell.*"

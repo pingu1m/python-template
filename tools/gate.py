@@ -2,7 +2,8 @@
 
     uv run python -m tools.gate ci             every gate, stop at the first failure
     uv run python -m tools.gate evidence       every gate, write target/evidence/evidence.json
-    uv run python -m tools.gate tidy           file size, suppressions, comments, guard config
+    uv run python -m tools.gate tidy           file size, suppressions, comments, guard config,
+                                               doc paths, invisible characters
     uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
     uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE
     uv run python -m tools.gate bundle FILE JOB=RESULT...
@@ -53,6 +54,44 @@ def audit(root: Path) -> list[str]:
     return run_program(["pip-audit", *flags, "--requirement", str(requirements)], root)
 
 
+ALLOWED_LICENCES = (
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "0BSD",
+    "PSF-2.0",
+)
+"""The licence allow-list, as SPDX ids; the Rust and TypeScript templates use the same list."""
+
+LICENCE_CLASSIFIERS = (
+    "MIT License",
+    "Apache Software License",
+    "BSD License",
+    "ISC License (ISCL)",
+    "Python Software Foundation License",
+)
+"""PyPI classifier names for licences on the allow-list: many packages declare only these."""
+
+LICENCE_EXCEPTIONS = {
+    "certifi": "MPL-2.0; Mozilla's CA bundle, used unmodified by requests (pip-audit)",
+    "hypothesis": "MPL-2.0; the property-testing engine, a dev tool never shipped",
+    "packaging": "`Apache-2.0 OR BSD-2-Clause`, both allowed; the tool reads it as one name",
+}
+"""Owner-approved packages outside the allow-list, each with its licence and the reason."""
+
+
+def licences(root: Path) -> list[str]:
+    """Check the licence of every installed package against the allow-list."""
+    allowed = ";".join((*ALLOWED_LICENCES, *LICENCE_CLASSIFIERS))
+    command = ["pip-licenses", "--summary", f"--allow-only={allowed}"]
+    return run_program([*command, "--ignore-packages", *LICENCE_EXCEPTIONS], root)
+
+
 GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("format", ["ruff", "format", "--check", "."]),
     ("lint", ["ruff", "check", "."]),
@@ -62,6 +101,8 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("typos", ["typos"]),
     ("tidy", tidy.check),
     ("spec-evidence", spec_evidence.check),
+    ("workflows", ["zizmor", "--offline", ".github/workflows"]),
+    ("licences", licences),
     ("audit", audit),
 ]
 """Every gate, in the order CI runs them: cheap and local first, the network-bound audit last."""

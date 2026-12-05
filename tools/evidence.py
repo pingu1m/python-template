@@ -38,8 +38,14 @@ POLICY_PATHS = [
     ".python-version",
     "AGENTS.md",
     "CLAUDE.md",
+    ".mcp.json",
+    ".codex",
+    ".gemini",
+    ".cursor",
+    ".vscode",
+    "renovate.json",
 ]
-"""Human-owned paths whose exact content the evidence records."""
+"""Human-owned paths whose exact content the evidence records; an absent path records ""."""
 
 BUNDLE_SCHEMA = "python-pr-evidence-bundle/v1-lite"
 """The format of the bundle CI's last job writes from every job's result."""

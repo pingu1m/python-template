@@ -10,7 +10,7 @@ deferred-check machinery below apply as volume grows.
 |---|---|---|
 | Local, every edit (hook) | Ruff format + check | well under a second |
 | Local, before stopping (hook) | Ruff, basedpyright, pytest, Import Linter, tidy, spec-evidence | about 4 s |
-| Local, full gate | 9 gates | about 4 s (format and lint 0.0 s, types 0.9 s, tests 2.5 s, imports 0.1 s, audit 0.2–1.3 s) |
+| Local, full gate | 11 gates | about 5 s (format and lint 0.0 s, types 1.0 s, tests 2.8 s, imports, tidy and workflows 0.1 s each, licences 0.3 s, audit 0.2–1.3 s) |
 | Local, mutation on the whole package | 251 mutants, all killed | about 7 s (Apple M4 Pro) |
 | Local, CrossHair on the laws | 4 laws | under 1 s |
 | Local, Lean model | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |

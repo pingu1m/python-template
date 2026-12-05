@@ -13,13 +13,17 @@
   these to make a test pass, and they check nothing.
 - Core tests use no mocks: the core is pure, so a mock there replaces the behavior under test.
   Coding agents add mocks more often than people do (Hora and Robbes, MSR 2026).
-- Every backticked repository path in the docs exists (see `doc_paths`), so a rename can't leave
-  the docs pointing at nothing.
+- Every backticked repository path in the docs and plans exists (see `doc_paths`), so a rename
+  can't leave the docs pointing at nothing.
+- No tracked text file holds a zero-width or bidirectional control character: invisible in review,
+  read by agents (the Rules File Backdoor hid instructions this way; docs/security.md).
+- `AGENTS.md` stays under `AGENTS_MAX_LINES`: a short file of rules an agent wouldn't infer.
 """
 
 import ast
 import io
 import re
+import subprocess
 import sys
 import textwrap
 import tokenize
@@ -89,8 +93,29 @@ STDLIB = sys.stdlib_module_names
 DOC_FILES = ("AGENTS.md", "README.md", "ARCHITECTURE.md")
 """Top-level Markdown files whose paths are checked, besides everything under `DOC_DIRS`."""
 
-DOC_DIRS = ("docs", ".claude/skills", "evals")
-"""Directories whose Markdown files' paths are checked."""
+DOC_DIRS = ("docs", ".claude/skills", "evals", "plans")
+"""Directories whose Markdown files' paths are checked; `docs` includes `docs/adr`."""
+
+HIDDEN_CHARACTERS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+"""Zero-width, bidirectional-control and byte-order-mark characters, written as escapes here."""
+
+AGENTS_MAX_LINES = 200
+"""Claude Code's docs advise instruction files under about 200 lines; detail belongs in docs/."""
+
+SKIPPED_DIRECTORIES = frozenset(
+    {
+        ".git",
+        ".venv",
+        "__pycache__",
+        ".hypothesis",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".import_linter_cache",
+        "mutants",
+        "target",
+    }
+)
+"""Tool output, skipped by the invisible-character check when the folder is not a git checkout."""
 
 PATTERN_CHARACTERS = frozenset("*<>{}$")
 """Characters that mark a backticked token as a pattern or placeholder rather than one real path."""
@@ -113,7 +138,55 @@ def check(root: Path) -> list[str]:
         lines = (root / path).read_text().splitlines() if (root / path).exists() else []
         if line not in (candidate.split("  #")[0].strip() for candidate in lines):
             problems.append(f"{path}: missing `{line}` ({why})")
-    return problems + check_doc_paths(root)
+    agents = root / "AGENTS.md"
+    if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
+        problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
+    return problems + check_doc_paths(root) + check_hidden_characters(root)
+
+
+def check_hidden_characters(root: Path) -> list[str]:
+    """Return a problem for each invisible control character in a tracked or new text file."""
+    problems: list[str] = []
+    for shown in _repository_files(root):
+        text = _read_text(root / shown)
+        if text is not None:
+            problems += hidden_characters(shown, text)
+    return problems
+
+
+def _read_text(path: Path) -> str | None:
+    """The file as UTF-8 text, or None for binary or unreadable files, which the check skips."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError, OSError:
+        return None
+
+
+def hidden_characters(shown: str, text: str) -> list[str]:
+    """Return one problem per zero-width or bidirectional control character in `text`."""
+    return [
+        f"{shown}:{number}: invisible character U+{ord(found.group()):04X}; delete it"
+        for number, line in enumerate(text.split("\n"), start=1)
+        for found in HIDDEN_CHARACTERS.finditer(line)
+    ]
+
+
+def _repository_files(root: Path) -> list[str]:
+    """Git's tracked and untracked, not-ignored files; every file when `root` is no repository."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if listed.returncode == 0:
+        return [name for name in listed.stdout.split("\0") if name]
+    return sorted(
+        str(path.relative_to(root))
+        for path in root.rglob("*")
+        if path.is_file() and not SKIPPED_DIRECTORIES.intersection(path.parts)
+    )
 
 
 def check_doc_paths(root: Path) -> list[str]:

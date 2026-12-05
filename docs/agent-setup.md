@@ -67,29 +67,43 @@ protected path has both an `Edit(...)` and a `Write(...)` entry. Permissions:
 
 - **allow** the gate, the test, lint and type tools, `uv sync --locked`;
 - **ask** before `uv add`, `uv remove`, `uv lock`, `uv pip`, commits, pushes, and edits to
-  `specs/`, `contracts/`, `pyproject.toml`, `tools/`, `.claude/`, `verification/`, `evals/` and
-  `tests/laws.py`;
+  `specs/`, `contracts/`, `pyproject.toml`, `tools/`, `.claude/`, `verification/`, `evals/`,
+  `tests/laws.py`, and the agent config and bot policy (`AGENTS.md`, `CLAUDE.md`, `.mcp.json`,
+  `.codex/`, `.gemini/`, `.cursor/`, `.vscode/`, `renovate.json`);
 - **deny** edits to `.github/`, `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `uv.toml`,
   `uv.lock` and `.python-version`; destructive git and `git add -A` / `git add .`; `uv publish`;
   reading `.env`; merging PRs and
   changing repository settings.
 
-Hooks only apply to Claude Code; for other agents, CI is the gate.
+Hooks only apply to Claude Code; for other agents, CI is the gate. The sandbox, token and
+headless-run rules are in [security.md](security.md#the-controls).
 
 ## Parallel agents
 
-- One git worktree per agent; separate temporary directories, ports and data per session.
-- One virtual environment per worktree (`uv sync --locked` is fast with uv's shared cache).
-- Don't run two agents on the same module at once; serialize merges through the merge queue.
+- **Three to five agents per person**, one git worktree each (official: Claude Code's agent-teams
+  docs; practitioners put one person's ceiling at three or four, opinion).
+- Separate temporary directories, ports, data and virtual environments per worktree
+  (`uv sync --locked` is fast with uv's shared cache).
+- **No overlapping work.** Before starting, an agent lists the paths it will touch in its plan
+  file; don't start when an open PR already changes them. 40.2% of repositories had co-active
+  agent PR pairs, and replayed merges conflicted in 41.7% of different-agent pairs against 19.8%
+  of same-agent pairs; about 23% of studied rejected agent PRs duplicated another open PR (study).
+  A `claim-check` script that compares a plan's paths with open PRs' changed files is the cheap
+  first step of the merge controller's "reject overlapping work" (not built).
+- Send follow-up work in one area to the same agent or session family: same-agent pairs conflicted
+  half as often (study).
+- Fan out to several agents only for work that splits cleanly (independent modules, reviews),
+  never for a sequential refactor: multi-agent results ranged from +81% to −70% against one agent,
+  depending on whether the task decomposes (study).
+- Serialize merges through the merge queue.
 
 ## Models
 
-Use the strongest model for planning, type and API design, specs and boundary review; a cheaper
-model can fill in function bodies under the type checker and tests. Re-run a small evaluation on
-your own repository when models change; public leaderboards say little about your code.
+The routing default (plan strong, implement cheaper, explore on the cheapest) and the per-run caps
+are in [agent-cost.md](agent-cost.md#model-routing-default). Re-run a small evaluation on your own
+repository when models change; public leaderboards say little about your code.
 
 ## Keeping your own skills
 
-Hand-write the types and interfaces of new features, ask agents to explain each type error they
-fixed, and review boundary, concurrency, dependency and spec changes yourself. Those are the
-judgments the machines can't make for you.
+The practice (hand-written core changes, explain-the-fix, drills) is in
+[team.md](team.md#keeping-your-skills).

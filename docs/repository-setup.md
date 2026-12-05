@@ -31,14 +31,28 @@ advisory.
    can't be enforced, because nobody can approve their own PR.
 6. **Give the merge controller the only merge credential** (see [trusted-merge.md](trusted-merge.md)).
 7. **Signed evidence:** GitHub artifact attestations work on public repositories or organization
-   plans; on a private personal repository the CI step skips and the evidence file is uploaded
-   unsigned.
+   plans; on a private personal repository the CI steps skip and the files are uploaded unsigned.
+   The `evidence` job signs the bundle's provenance and attests the SBOM against it: that is SLSA
+   Build L2. L3 needs the build moved into a reusable workflow, which can wait until the template
+   ships an artifact ([release.md](release.md)).
 8. **Keep actions pinned to commit SHAs:** every `uses:` in `.github/workflows/` names a full
    commit SHA with its release in a trailing comment (`# v7.0.1`). A tag can be moved to other
-   code; a SHA can't. The three sibling templates pin the same release of each shared action;
+   code; a SHA can't. Turn on the Actions policy "require actions to be pinned to a full-length
+   commit SHA" (official). The three sibling templates pin the same release of each shared action;
    bump them together.
-9. **Secrets:** agents run without production credentials, with short-lived scoped tokens and
-   egress limited to PyPI and GitHub. Never put secrets in the repository.
+9. **Secrets:** turn on **secret scanning and push protection** (free on public repositories; a
+   private one needs GitHub Secret Protection, $19 per active committer a month). Agents push as
+   a GitHub App, so a push-protection block stops the agent; only the owner bypasses it, with a
+   reason. Agents run without production credentials, with short-lived scoped tokens and egress
+   limited to PyPI ([security.md](security.md)). Never put secrets in the repository.
+10. **Install Renovate** on the repository; `renovate.json` holds the policy
+    ([upgrade-cadence.md](upgrade-cadence.md)). Its PRs, and the action-digest PRs it opens, are
+    lane D.
+11. **Create the issue labels** the change-request form and triage use (a label that doesn't exist
+    is not added): `needs-triage`, `needs-clarification`, `relation:equivalence`,
+    `relation:same-contract`, `relation:bug-fix`, `relation:new-behavior`, `lane-d`, `dependencies`.
+12. **Agent spend limits:** a per-member or per-bot spend limit and cost export
+    ([agent-cost.md](agent-cost.md#guardrails)).
 
 ## Starting a new project
 
@@ -87,10 +101,22 @@ the group on the command that needs it, as the commands in this repository do.
   younger than 3 days, because most malicious uploads are found and yanked within days. A project
   may set a longer window, never a shorter one; the window lives in package-manager config, never
   in a script.
+- **Bot wait = package-manager floor.** The update bot's wait must equal the package manager's
+  floor: a shorter wait opens PRs that fail to lock, and Renovate can't read uv's setting, so the
+  two numbers match by hand. Here both are 7 days (`uv.toml` and the PyPI rule in
+  `renovate.json`); actions wait 3. Security updates skip the bot's wait (official); if the floor
+  blocks a security fix, exempt that one package with `exclude-newer-package` in a lane-D PR.
 - `uv.toml` sets `exclude-newer = "7 days"`, longer than the 3-day floor: `uv lock` won't pick a
   release younger than a week. The lockfile records the window
-  (`exclude-newer-span`), so `--locked` stays stable as time passes. In an emergency, override it
-  for one package with `exclude-newer-package` in a reviewed PR.
+  (`exclude-newer-span`), so `--locked` stays stable as time passes.
+- **Licences:** the `licences` gate checks every installed package against one allow-list shared
+  with the sibling templates (`ALLOWED_LICENCES` in `tools/gate.py`: MIT, Apache-2.0, Apache-2.0
+  WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, 0BSD, PSF-2.0), with
+  pip-licenses. Python licence metadata is messy, so the classifier spellings of those licences
+  count too. Each exception is named with its reason in `LICENCE_EXCEPTIONS`, owner-approved.
+- **SBOM:** the `evidence` job writes a CycloneDX 1.5 SBOM from the lockfile
+  (`uv export --format cyclonedx1.5`, a uv preview feature) and attests it against the bundle.
+  cyclonedx-py does not read `uv.lock`.
 - `uv add` writes a lower bound at the newest release, which the cooldown then refuses. Add the
   package, lock, then pin the version the lock picked (`==` for tools, a range for runtime
   libraries).
