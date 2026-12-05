@@ -1,4 +1,4 @@
-"""The pure decision core of the example ledger: commands in, events out, state folded from events.
+"""The pure core of the example domain: commands in, events out, state folded from events.
 
 Nothing here does I/O, reads a clock or draws random numbers. Import Linter enforces that (the
 `.importlinter` contracts), so the core is checked by calling functions, with nothing to fake.
@@ -11,7 +11,7 @@ The shape is the decider pattern:
 - `encode` and `upcast` turn events into their stored form and back, for every stored version.
 - `violated_invariants` re-checks the spec's invariants on a recorded history.
 
-Replace the ledger with your own domain but keep that shape (the `decider-core` skill in
+Replace the example with your own domain but keep that shape (the `decider-core` skill in
 `.claude/skills/` scaffolds it).
 """
 

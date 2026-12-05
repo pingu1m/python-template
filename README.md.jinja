@@ -7,7 +7,7 @@ Made from [`pingu1m/python-template`](https://github.com/pingu1m/python-template
 [docs/template-sync.md](docs/template-sync.md) says how to pull in later template changes. Owner:
 @{{ owner }}.
 
-Until the example domain is replaced, the code is the template's example ledger. Agents start at
+Until the example domain is replaced, the code is the template's example (bank accounts). Agents start at
 [AGENTS.md](AGENTS.md); people start at [docs/onboarding.md](docs/onboarding.md).
 
 ## Setting it up
@@ -27,7 +27,7 @@ Every step, and every file the example domain lives in:
 uv sync --locked                                   # Python 3.14 and every pinned tool
 uv run python -m tools.gate ci                     # every gate; stop at the first failure
 uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
-uv run --group mutation python -m tools.gate mutants main          # mutation-test what changed
+uv run --group mutation python -m tools.gate mutants origin/main   # mutation-test what changed
 TEST_DATABASE_URL=postgresql://user:password@localhost:5432/db uv run pytest   # with Postgres
 ```
 

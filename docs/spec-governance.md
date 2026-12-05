@@ -53,7 +53,8 @@ does not change meaning" needs no RFC; official):
 | bug fix | no if the code is wrong; if the spec is wrong it is new behavior | no; a failing test first | machine evidence |
 | new behavior | **yes, a separate spec PR merged first** | yes | spec owner (CODEOWNERS) |
 
-A spec PR changes `specs/` and `contracts/` only; the implementation lands in later PRs against the
+A spec PR changes `specs/` and `contracts/` only (the Lean model in `verification/` changes in the
+implementation PR, owner-approved); the implementation lands in later PRs against the
 merged spec. The spec PR sets the spec's `**Status:** draft`, so the tests it names that don't
 exist yet are pending rather than failing ([below](#the-spec-package)), and the implementation PR
 sets it to `approved` once that evidence exists. Plans follow [plans/README.md](../plans/README.md). Design decisions that change

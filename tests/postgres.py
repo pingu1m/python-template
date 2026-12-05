@@ -60,7 +60,12 @@ def required_run_problem(environment: Mapping[str, str], schemas: int) -> str | 
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """Fail a required run in which no database test got as far as its schema."""
+    """Fail a required run in which no database test got as far as its schema.
+
+    Collecting tests runs none (mutmut collects before it mutates), so a collection is never failed.
+    """
+    if session.config.getoption("collectonly") is True:
+        return
     problem = required_run_problem(os.environ, len(schemas_created))
     if problem is not None:
         _ = sys.stderr.write(f"\n{problem}\n")

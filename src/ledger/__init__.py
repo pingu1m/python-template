@@ -1,1 +1,1 @@
-"""An event-sourced example ledger: a pure `core`, an effectful `shell` and a thin `cli`."""
+"""The example domain, event-sourced bank accounts: a pure `core`, an effectful `shell`, a `cli`."""

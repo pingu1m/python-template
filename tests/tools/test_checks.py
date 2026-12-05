@@ -234,6 +234,22 @@ def test_doc_paths_skip_code_blocks_commands_and_patterns() -> None:
     assert tidy.doc_paths(text) == ["src/ledger/cli.py", "docs/"]
 
 
+def test_tidy_reads_code_blocks_globs_and_plain_text_docs(tmp_path: Path) -> None:
+    (tmp_path / "src" / "real").mkdir(parents=True)
+    (tmp_path / "ops").mkdir()
+    (tmp_path / "verification").mkdir()
+    _ = (tmp_path / "src" / "real" / "a.py").write_text("")
+    _ = (tmp_path / "verification" / "README.md").write_text(
+        "`src/real/*.py` `src/gone/*.py`\n```bash\ncat src/real/a.py 'src/gone.py' ../x/y\n```\n"
+    )
+    _ = (tmp_path / "ops" / "slo.yaml").write_text("# owner of src/real/a.py and src/old.md.\n")
+    assert tidy.check_doc_paths(tmp_path) == [
+        "verification/README.md: `src/gone.py` does not exist; fix or drop the reference",
+        "verification/README.md: `src/gone/*.py` matches no file; fix or drop the reference",
+        "ops/slo.yaml: `src/old.md` does not exist; fix or drop the reference",
+    ]
+
+
 def test_tidy_rejects_a_doc_naming_a_missing_path(tmp_path: Path) -> None:
     (tmp_path / "docs").mkdir()
     (tmp_path / "src" / "real").mkdir(parents=True)
@@ -357,7 +373,8 @@ def test_the_bootstrap_allowance_lets_listed_example_files_be_deleted(tmp_path: 
 @pytest.mark.parametrize(
     ("change", "problem"),
     [
-        pytest.param("edit", "append-only", id="an edit stays refused"),
+        pytest.param("edit", "never written again", id="an edit stays refused"),
+        pytest.param("rewrite", "never written again", id="a new file at a listed path"),
         pytest.param("unlisted", "append-only", id="an unlisted deletion stays refused"),
         pytest.param("folder", "append-only", id="a folder entry covers nothing"),
     ],
@@ -370,6 +387,9 @@ def test_the_bootstrap_allowance_covers_only_deleted_listed_paths(
     match change:
         case "edit":
             _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE c ();\n")
+        case "rewrite":
+            (root / "migrations" / "0001.sql").unlink()
+            _ = (root / "migrations" / "0001.sql").write_text("CREATE TABLE mine ();\n")
         case "unlisted":
             (root / "migrations" / "0001.sql").unlink()
             (root / "contracts" / "events" / "v1" / "0001.json").unlink()
@@ -452,11 +472,16 @@ def test_store_integration_requires_the_database_and_mutants_does_not() -> None:
     assert f"{postgres.REQUIRED_VARIABLE}: " not in mutants
 
 
-def test_a_required_run_without_a_database_fails() -> None:
+def _required_environment() -> dict[str, str]:
+    """This process's environment with the database required and its URL unset."""
     environment = {
         key: value for key, value in os.environ.items() if key != postgres.DATABASE_URL_VARIABLE
     }
     environment[postgres.REQUIRED_VARIABLE] = "1"
+    return environment
+
+
+def test_a_required_run_without_a_database_fails() -> None:
     done = subprocess.run(
         [
             sys.executable,
@@ -468,7 +493,7 @@ def test_a_required_run_without_a_database_fails() -> None:
             "tests/test_replay_check.py",
         ],
         cwd=ROOT,
-        env=environment,
+        env=_required_environment(),
         capture_output=True,
         text=True,
         check=False,
@@ -477,6 +502,18 @@ def test_a_required_run_without_a_database_fails() -> None:
     assert (
         f"{postgres.REQUIRED_VARIABLE} is set but {postgres.DATABASE_URL_VARIABLE}" in done.stdout
     )
+
+
+def test_collecting_tests_with_the_database_required_passes() -> None:
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "--collect-only", "tests/test_replay_check.py"],
+        cwd=ROOT,
+        env=_required_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == pytest.ExitCode.OK, done.stdout + done.stderr
 
 
 def _commit_all(root: Path, message: str) -> None:

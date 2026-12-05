@@ -161,7 +161,7 @@ cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean &
 verification/spec-mutants.sh                      # about a minute
 uv run pytest tests/core/test_lean_oracle.py -v   # skips when the oracle is not built
 uv run --group symbolic crosshair check --analysis_kind=asserts --report_all tests/laws.py
-uv run --group mutation python -m tools.gate mutants main     # changed since main
+uv run --group mutation python -m tools.gate mutants origin/main  # changed since main
 uv run --group mutation mutmut run && uv run --group mutation mutmut results   # everything
 ```
 

@@ -27,7 +27,7 @@ that reads `verified` stays safe even when `main` goes red. The real options:
    `owner` (no default: the template's author is never a project's owner) and fills in the
    `CODEOWNERS` lines and the project README.
 2. **Set ownership:** `name` and `description` in `pyproject.toml`, and the owner in `specs/`.
-3. **Replace the ledger** with your domain: follow [Starting a new project](#starting-a-new-project)
+3. **Replace the example domain** with yours: follow [Starting a new project](#starting-a-new-project)
    below.
 4. **Branch protection on `main`** (a ruleset):
    - Require a pull request before merging.
@@ -90,7 +90,7 @@ one they wait.
 
 ## Starting a new project
 
-Everything below encodes the example ledger. Do it as three PRs, in this order; each is green on
+Everything below encodes the example domain (bank accounts). Do it as three PRs, in this order; each is green on
 its own, so `verified` moves after each merge ([release.md](release.md#a-new-projects-first-merges)).
 
 **1. Rename the package** (one PR, before anything else):
@@ -119,7 +119,11 @@ CI's `mutants` job, the template's code has no surviving mutant.
 draft's evidence that doesn't exist yet is reported as pending, so this PR is green before the
 implementation exists ([spec-governance.md](spec-governance.md#the-spec-package)). Keep the
 example spec (renamed to `specs/<package>.md`) and its scenarios until step 3: the example's tests
-check against them. No two specs may cite the same test, so the new spec names its own.
+check against them. No two specs may cite the same test, so the new spec names its own. The example
+holds `specs/<package>.md`, `contracts/<package>/` and `contracts/events/<package>/` until step 3,
+so when your domain's name is the package name, give the new spec another name (the domain's noun,
+such as `inventory` for package `stock`); the spec's file name is also its scenario and corpus
+folder name.
 
 **3. The implementation PR:** replace the example domain, write the evidence the spec names, and
 set the spec to `approved`; from then on spec-evidence is strict, and the gate's `replay-check`
@@ -127,18 +131,22 @@ runs the scenarios in `contracts/<domain>/` (it fails when an approved spec has 
 version folder in `contracts/events/<domain>/`. Delete the example spec and
 scenarios with the example code. Replace each item below, or
 delete it; keep the shape. When you delete an example file, tidy lists every doc that still names
-it: that list is the docs to update.
+it: backticked paths and globs in the Markdown under the top level, `docs/`, `.claude/skills/`,
+`evals/`, `plans/`, `contracts/`, `specs/` and `verification/`, paths in their code blocks, and
+`ops/slo.yaml`. Code and other config are caught by the tests and the gate; `git grep <old path>`
+finds anything left.
 
 | What | Where | What to do |
 |---|---|---|
 | The domain code | `src/<package>/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
 | The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency; `tests/core/test_purity.py` keeps scanning your core |
-| The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own `0001` |
+| The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own under a new number (`0002_<yours>.sql`): a listed path may be deleted but never written again, so a new `0001_events.sql` fails tidy |
 | The event corpus | `contracts/events/<package>/` | Delete the example corpus files (the rename put them in the allowance) and add your own in a new folder, with its own `expected-state.json`: your domain's name, or `v2` if the domain kept the package name, because a listed path may be deleted but never written again. Point `tests/shell/test_corpus.py` and `tests/test_replay_check.py` at it; the gate's `replay-check` finds every version folder itself |
 | The API contract | `contracts/api/<package>.openapi.json` | Regenerate it with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` |
 | The rejection codes | the code table in `docs/operations.md` | One row per error code; `tests/tools/test_error_codes.py` fails when the table and the core disagree |
 | Telemetry and SLOs | instrument names in `src/<package>/shell/telemetry.py` and its tests, `ops/slo.yaml` | Keep the names and the SLO metrics in step |
-| The Lean model and oracle | `verification/lean-model/`, `tests/core/test_lean_oracle.py`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below) |
+| The Lean model and oracle | `verification/lean-model/`, `tests/core/test_lean_oracle.py`, `verification/spec-mutants.sh`, `verification/README.md`, `verification/TRUSTED-BASE.md`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below). `spec-mutants.sh` mutates the example's code by exact text and stops at the first text it can't find, so rewrite its mutations with the model; update the theorem and file lists in the two verification docs |
+| The contracts index | `contracts/README.md`, `contracts/events/README.md` | Name your scenarios and corpus folder; the gate's `replay-check` finds them from the spec's name, with no list to edit |
 | The `replay-matches` requirement | `REQUIRED_INVARIANT` in `tools/spec_evidence.py` | Keep it if your domain is event-sourced (the template requires it); give every spec a `replay-matches` row naming your replay property |
 | The skill eval | `evals/decider-core/tasks.json`, `tests/tools/test_skill_eval.py`, `.claude/skills/decider-core/SKILL.md` | Rewrite the three tasks, the test's example diff and the skill's worked example for your domain |
 | The issue form | `.github/ISSUE_TEMPLATE/change-request.yml` | Its `area` example uses placeholders; add your domain's paths if you like |
@@ -149,8 +157,11 @@ files append-only against `origin/main`, and Copier puts the template's on `main
 commit. So the owner lists the example paths to delete in `append-only-bootstrap.txt` under
 `.github/` (one exact file path per line; no folders, so the project's own corpus files beside them stay
 protected; the rename writes the corpus entries). Tidy then accepts deleting a listed file, never
-editing one. The file lives under `.github/`, so CODEOWNERS routes it to the owner and agents
-can't edit it (`.claude/settings.json`). Delete it once the example domain is gone.
+editing one, and a path once listed can never be reused: a new file there counts as an edit, so new
+files go under new names or folders. The file lives under `.github/`, so CODEOWNERS routes it to the
+owner and agents can't edit it (`.claude/settings.json`). Delete it in the PR after the one that
+deletes the example's files: tidy reads it from the working tree, so deleting it in the same PR
+refuses those deletions.
 
 **If you don't keep the Lean model:** delete `verification/`, `tests/core/test_lean_oracle.py`,
 the `lean` job in `.github/workflows/ci.yml` and `lean` in the `evidence` job's `needs` and

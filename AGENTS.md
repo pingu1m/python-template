@@ -1,7 +1,7 @@
 # AGENTS.md
 
 A Python project built so that agent-written changes arrive with machine-checked evidence. The
-example domain is a small event-sourced ledger; the shape (pure core, thin shell, human-owned
+example domain is small event-sourced bank accounts; the shape (pure core, thin shell, human-owned
 contracts) is the point. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the codemap and
 [docs/README.md](docs/README.md) for the engineering manual (how changes are verified and merged).
 
@@ -55,9 +55,9 @@ uv run lint-imports                       # architecture contracts
 | After you… | Run |
 |---|---|
 | change `src/ledger/core` | `uv run pytest tests/core`; CrossHair searches the laws in CI (local: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py`) |
-| change a ledger rule | it's a spec change: update `specs/`, `contracts/` and `verification/lean-model` (all owner-approved) first |
+| change a domain rule | it's a spec change: `specs/` and `contracts/` first, in a spec PR; `verification/lean-model` changes in the implementation PR (all owner-approved) |
 | change `src/ledger/shell` | `uv run pytest tests/shell` (includes the concurrency simulation) |
-| finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants main` (uncommitted changes count; CI runs it on PRs) |
+| finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants origin/main` (uncommitted changes count; CI runs it on PRs) |
 | change `src/ledger/shell/pg_store.py` or `migrations/` | `TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` (the `store-integration` job runs it on Postgres and fails if the database tests skip) |
 | change `src/ledger/http` | `uv run python -m ledger.http.openapi --write contracts/api/ledger.openapi.json` (owner-approved), then the gate |
 | change an event or its encoding | add an upcast and a corpus file in `contracts/events/`; never edit an old one |

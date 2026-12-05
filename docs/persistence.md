@@ -113,7 +113,8 @@ projection rebuilds alone: truncate its tables and reset its checkpoint, then ca
   test reached the database: a green job means the store tests ran. Neither name contains the
   package name, so a rename can't put the job and the tests out of step. Mutation testing without
   the database reports the code only database tests reach as `no tests`; CI's `mutants` job sets
-  the URL. Locally:
+  the URL and only the URL: with `TEST_DATABASE_REQUIRED` too, every mutant run that reaches no
+  database would fail, which mutmut counts as a kill. Locally:
   `TEST_DATABASE_URL=postgresql://user:password@localhost:5432/db uv run pytest`.
 
 ## Retiring a table
@@ -138,7 +139,8 @@ DELETE FROM projection_checkpoints WHERE name = 'account_summaries';
 
 That is how a project built from the template retires the example's `account_summaries` table if
 it keeps `0001_events.sql`. A project that has never deployed can instead delete the example
-migration through the allowance and write its own `0001`
+migration through the allowance and write its own under a new number, such as `0002_<yours>.sql`:
+a listed path may be deleted but never written again
 ([repository-setup.md](repository-setup.md#starting-a-new-project)).
 
 ## Backup and restore
