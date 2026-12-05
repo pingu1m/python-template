@@ -28,15 +28,30 @@ def _repo(root: Path, rows: str) -> Path:
 
 
 def test_a_pending_row_of_an_approved_spec_waits_for_its_evidence(tmp_path: Path) -> None:
-    rows = "| `desk` | r | pending: property `test_later`, `contracts/a/desk.scenario` |\n"
-    found = spec_evidence.review(_repo(tmp_path, rows))
+    rows = "| `desk` | r | pending: property `test_later`, `contracts/a/desk.scenario.pending` |\n"
+    root = _repo(tmp_path, rows)
+    (root / "contracts" / "a").mkdir(parents=True)
+    _ = (root / "contracts" / "a" / "desk.scenario.pending").write_text("")
+    found = spec_evidence.review(root)
     assert found.problems == []
     assert found.pending == [
         "specs/a.md: row `desk` cites `test_later`, which does not exist",
         (
-            "specs/a.md: row `desk` cites `contracts/a/desk.scenario`, which does not exist"
-            " (paths start at the repository root)"
+            "specs/a.md: row `desk` cites `contracts/a/desk.scenario.pending`, which waits for"
+            " the next version"
         ),
+    ]
+
+
+def test_only_a_pending_row_may_cite_a_pending_scenario(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "| `desk` | r | contract `contracts/a/desk.scenario.pending` |\n")
+    (root / "contracts" / "a").mkdir(parents=True)
+    _ = (root / "contracts" / "a" / "desk.scenario.pending").write_text("")
+    assert spec_evidence.check(root) == [
+        (
+            "specs/a.md: row `desk` cites `contracts/a/desk.scenario.pending`, which waits for"
+            " the next version"
+        )
     ]
 
 

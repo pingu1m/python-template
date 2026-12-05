@@ -19,7 +19,8 @@ evidence that doesn't exist.
 
 A spec PR that changes an approved spec keeps it approved and starts each new row's Evidence cell
 with `pending:`: only that row's missing evidence is pending, and every other row stays strict. A
-pending row whose evidence all exists fails, so the implementation PR drops the marker.
+cited `*.pending` file (a scenario no test runs yet) counts as missing, so only a pending row may
+cite one. A pending row whose evidence all exists fails, so the implementation PR drops the marker.
 """
 
 import re
@@ -38,6 +39,9 @@ DRAFT = "draft"
 
 PENDING_MARK = "pending:"
 """Opens the Evidence cell of a row whose evidence the spec's next version still waits for."""
+
+PENDING_SUFFIX = ".pending"
+"""Ends a contract file of the spec's next version, such as a `desk.scenario.pending` scenario."""
 
 EVIDENCE_TOKEN = re.compile(r"[A-Za-z_]\w*|[\w.-]*/[\w./-]*")
 """A backticked token that names evidence: an identifier, or a path with at least one `/`."""
@@ -84,15 +88,12 @@ def review(root: Path) -> Review:
                 found.problems.append(f"{shown}: row `{row}` names no evidence")
             absent = 0
             for name in names:
-                count = int((root / name).exists()) if "/" in name else definitions[name]
+                count = _count(root, name, definitions)
                 if "/" not in name:
                     citing_specs.setdefault(name, set()).add(shown)
                 if count == 0:
                     absent += 1
-                    where = " (paths start at the repository root)" if "/" in name else ""
-                    missing.append(
-                        f"{shown}: row `{row}` cites `{name}`, which does not exist{where}"
-                    )
+                    missing.append(f"{shown}: row `{row}` cites `{name}`, {_absence(name)}")
                 elif count > 1:
                     found.problems.append(
                         f"{shown}: row `{row}` cites `{name}`, defined {count} times"
@@ -106,6 +107,22 @@ def review(root: Path) -> Review:
         if len(specs) > 1
     )
     return found
+
+
+def _count(root: Path, name: str, definitions: Counter[str]) -> int:
+    """How often `name` is defined; a path counts once if it exists, and a pending file never."""
+    if "/" not in name:
+        return definitions[name]
+    return int((root / name).exists() and not name.endswith(PENDING_SUFFIX))
+
+
+def _absence(name: str) -> str:
+    """Why a cited name counts as missing."""
+    if name.endswith(PENDING_SUFFIX):
+        return "which waits for the next version"
+    if "/" in name:
+        return "which does not exist (paths start at the repository root)"
+    return "which does not exist"
 
 
 def evidence_names(cell: str) -> list[str]:

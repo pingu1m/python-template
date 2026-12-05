@@ -118,15 +118,16 @@ corpus folder through the PR. The spec PR (`specs/` and `contracts/` only) write
 - **A changed row:** keep the approved row as it is and add the new wording as a new pending row
   with its own id (`strike-limit-v2`); the implementation PR deletes the old row and drops the
   marker. The approved row stays enforced until then.
-- **New scenarios:** name them `contracts/<domain>/<name>.scenario.pending`. No test or
-  replay-check runs them, and the contract test fails once the core satisfies one, so the
-  implementation PR renames it to `.scenario`. Never rename an existing scenario to `.pending`:
-  it holds, so the same test fails.
+- **New scenarios:** name them `contracts/<domain>/<name>.scenario.pending` and cite them by that
+  name from a pending row; a `.pending` path counts as missing evidence, so an unmarked row can't
+  lean on it. No test or replay-check runs them, and the contract test fails once the core
+  satisfies one, so the implementation PR renames it to `.scenario` (and its citation). Never
+  rename an existing scenario to `.pending`: it holds, so the same test fails.
 - **A new event version's corpus folder** (`contracts/events/<domain>/v2/`) lands in the
   implementation PR, with the upcaster that reads it ([persistence.md](persistence.md#event-versioning-and-upcasters)).
 
 The implementation PR writes the evidence, drops every `pending:` marker, renames the pending
-scenarios and adds the corpus folder; the gate is then strict on the whole spec again.
+scenarios and their citations, and adds the corpus folder; the gate is then strict on the whole spec again.
 
 Keep specs small. Write invariants only for rules that would actually hurt if broken; a handful per
 domain is right, dozens is a burden.
