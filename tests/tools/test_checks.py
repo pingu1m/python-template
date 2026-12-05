@@ -577,7 +577,7 @@ def test_replay_check_reads_the_histories_of_every_spec_that_is_not_a_draft(
     tmp_path: Path,
 ) -> None:
     _spec(tmp_path, "kept", "approved", "contracts/events/kept/v2", "contracts/events/kept/v1")
-    _spec(tmp_path, "planned", "draft", "contracts/planned", "contracts/events/planned/v1")
+    _spec(tmp_path, "planned", "draft", "contracts/planned")
     (tmp_path / "contracts" / "kept").mkdir()
     for name in ("b.scenario", "a.scenario", "notes.md"):
         _ = (tmp_path / "contracts" / "kept" / name).write_text("")

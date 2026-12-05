@@ -6,7 +6,7 @@ merge on machine-checked evidence instead of a human reading the diff. It is the
 [`pingu1m/typescript-frontend-template`](https://github.com/pingu1m/typescript-frontend-template):
 same example domain, same spec, same contract scenarios, same evidence format.
 
-It is a small, working project (an event-sourced example ledger) that already has the whole setup:
+It is a small, working project (an event-sourced bank-account example) that already has the whole setup:
 
 - **A pure functional core** (`src/ledger/core`): `decide`, `evolve` and `replay` over frozen
   dataclasses and unions, no I/O, errors as values with stable codes, a checked `Amount` that
@@ -29,9 +29,9 @@ It is a small, working project (an event-sourced example ledger) that already ha
   [docs/adr/0002-formal-model-opt-in.md](docs/adr/0002-formal-model-opt-in.md)).
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
   (`recommended`, no `Any`), pytest, Import Linter, typos, tidy (including invisible characters),
-  spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit, in under ten
-  seconds (about 7.5 s on an M-series laptop, pip-audit's network call included). CI adds a
-  gitleaks secret scan.
+  spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit: about 9 s on an
+  Apple M4 Pro Mac mini with warm caches, 12 to 14 s on a first run (pip-audit's network call
+  included). CI adds a gitleaks secret scan.
 - **Evidence files:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
   policy files. CI's last job bundles that file with the result of every other job (`mutants`,
@@ -83,7 +83,7 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
    `--vcs-ref HEAD` (no release is tagged yet). Copier fills in `.github/CODEOWNERS` and writes a
    short project README.
 2. Rename the package in one command, `uv run python -m tools.rename_package <name>`, then replace
-   the ledger with your domain in a spec PR (spec at `Status: draft`) and an implementation PR,
+   the bank-account example with your domain in a spec PR (spec at `Status: draft`) and an implementation PR,
    keeping the shape: pure `decide`/`evolve` in `core`, effects in `shell`, a spec in `specs/`,
    scenarios in `contracts/`, properties and laws for each invariant. The `decider-core` skill
    walks through it, and the

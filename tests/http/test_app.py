@@ -232,6 +232,27 @@ def test_a_rejection_inside_a_union_body_names_the_variant_and_field() -> None:
     }
 
 
+class Sizes(BaseModel):
+    """A body with a plain union of a list and a number, whose members Pydantic labels."""
+
+    sizes: list[int] | int
+
+
+def test_a_union_member_label_is_left_out_of_the_location() -> None:
+    app = FastAPI()
+    app.add_exception_handler(RequestValidationError, _invalid_request)
+
+    @app.post("/sizes")
+    def sizes(body: Sizes) -> str:
+        return str(body.sizes)
+
+    response = TestClient(app).post("/sizes", json={"sizes": "x"})
+    assert response.json() == {
+        "code": "invalid-request",
+        "message": "body.sizes: Input should be a valid list",
+    }
+
+
 def test_the_contract_file_is_current() -> None:
     assert CONTRACT.read_text() == openapi.contract()
 

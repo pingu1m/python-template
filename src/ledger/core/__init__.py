@@ -54,10 +54,10 @@ from ledger.core.invariants import violated_invariants
 from ledger.core.money import MAX_MINOR_UNITS, ZERO, Amount
 from ledger.core.outcome import describe
 from ledger.core.summary import AccountSummary, catch_up, project
-from ledger.core.upcast import CURRENT_VERSION, StoredEvent, UnreadableEvent, encode, upcast
+from ledger.core.upcast import CURRENT_VERSIONS, StoredEvent, UnreadableEvent, encode, upcast
 
 __all__ = [
-    "CURRENT_VERSION",
+    "CURRENT_VERSIONS",
     "MAX_MINOR_UNITS",
     "ZERO",
     "Account",

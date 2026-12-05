@@ -61,7 +61,12 @@ ACCOUNT_ID: Final = r"^[A-Za-z0-9_-]{1,64}$"
 """Account ids are stream ids: short, URL-safe, no spaces."""
 
 SCHEMA_LABEL: Final = re.compile(r"\[|^(constrained-)?(int|float|str|bool|bytes|none|list|dict)$")
-"""A location part naming a Pydantic schema rather than a field or a union tag."""
+"""A location part naming a Pydantic schema rather than a field or a union tag.
+
+Pydantic adds one for each member of a plain union: `amount` (a constrained int or None) gives
+`constrained-int`, a `list[int] | int` field gives `list[int]` and `int`. A domain whose bodies have
+no such union never meets one; `test_a_rejection_names_where_and_why` and
+`test_a_union_member_label_is_left_out_of_the_location` pin both kinds."""
 
 type StoreOpener = Callable[[str], AbstractContextManager[EventStore]]
 """Opens one account's event store for the length of one request."""
@@ -129,7 +134,7 @@ def create_app(stores: StoreOpener, observed: CommandTelemetry) -> FastAPI:
     app = FastAPI(
         title="ledger",
         version="1",
-        summary="An event-sourced example ledger.",
+        summary="An event-sourced bank-account example.",
     )
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(StoredEventUnreadableError, _unreadable_history)
@@ -142,7 +147,7 @@ def create_app(stores: StoreOpener, observed: CommandTelemetry) -> FastAPI:
         responses={
             **ERROR_RESPONSES,
             409: {"model": ErrorBody, "description": "Another writer appended first: `conflict`."},
-            422: {"model": ErrorBody, "description": "The ledger's rules refuse the command."},
+            422: {"model": ErrorBody, "description": "The example's rules refuse the command."},
         },
     )
     def submit_command(account_id: AccountId, body: CommandRequest) -> CommandResult | JSONResponse:

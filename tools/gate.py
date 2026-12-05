@@ -5,7 +5,8 @@
     uv run python -m tools.gate tidy           file size, suppressions, comments, guard config,
                                                doc paths, invisible characters
     uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
-                                               (a draft spec's missing evidence is pending)
+                                               (missing evidence of a draft spec or a `pending:`
+                                               row is pending)
     uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE,
                                                uncommitted changes included
     uv run python -m tools.gate bundle FILE JOB=RESULT...
@@ -99,10 +100,10 @@ def licences(root: Path) -> list[str]:
 
 
 def check_specs(root: Path) -> list[str]:
-    """Run spec-evidence; print what draft specs still wait for, return the failures."""
+    """Run spec-evidence; print what drafts and pending rows still wait for, return the failures."""
     found = spec_evidence.review(root)
     for line in found.pending:
-        say(f"pending (draft spec): {line}")
+        say(f"pending: {line}")
     return found.problems
 
 
@@ -112,26 +113,39 @@ def replay_check(root: Path) -> list[str]:
     return problems or run_program(["python", "-m", "ledger", "replay-check", *paths], root)
 
 
+DRAFT_CORPUS_HINT = (
+    "keep a released spec approved and mark its new rows `pending:`"
+    " (docs/spec-governance.md#changing-an-approved-spec)"
+)
+"""What to do instead of setting a released spec back to draft, which would skip its histories."""
+
+
 def replay_check_paths(root: Path) -> tuple[list[str], list[str]]:
     """The histories of every spec that is not a draft, and a problem for each that has none.
 
     A spec's histories are the `.scenario` files in `contracts/<spec>/` and each version folder in
-    `contracts/events/<spec>/`. A spec that is not a draft must have scenarios, so approving a spec
-    can't skip its replay; with no spec outside draft there is nothing to check, which also fails.
+    `contracts/events/<spec>/`; a `*.scenario.pending` file waits for the spec's next version. A
+    spec that is not a draft must have scenarios, so approving a spec can't skip its replay; with no
+    spec outside draft there is nothing to check, which also fails. A draft must have no corpus:
+    stored events come with the code that writes them, and a released spec changes by `pending:`
+    rows while it stays approved, so its histories are never skipped.
     """
     paths: list[str] = []
     problems: list[str] = []
     for spec in spec_evidence.spec_files(root):
-        if spec_evidence.spec_status(spec.read_text()) == spec_evidence.DRAFT:
-            continue
         folder = f"contracts/{spec.stem}/"
+        corpus = root / "contracts" / "events" / spec.stem
+        versions = sorted(path for path in corpus.glob("*") if path.is_dir())
+        if spec_evidence.spec_status(spec.read_text()) == spec_evidence.DRAFT:
+            if versions:
+                where = f"specs/{spec.name} is a draft but `contracts/events/{spec.stem}/`"
+                problems.append(f"{where} holds a corpus; {DRAFT_CORPUS_HINT}")
+            continue
         scenarios = sorted((root / folder).glob("*.scenario"))
         if not scenarios:
             problems.append(
                 f"specs/{spec.name} is not a draft, so `{folder}` must hold its scenarios"
             )
-        corpus = root / "contracts" / "events" / spec.stem
-        versions = sorted(path for path in corpus.glob("*") if path.is_dir())
         paths += [str(path.relative_to(root)) for path in (*scenarios, *versions)]
     if not paths and not problems:
         problems.append("no spec outside draft, so there is nothing to replay-check")

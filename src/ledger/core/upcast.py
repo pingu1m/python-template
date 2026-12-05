@@ -4,9 +4,10 @@ A store keeps each event as a `StoredEvent`: a type name, a schema version and a
 payload. `encode` writes the current version; `upcast` reads every version this core still knows
 into the current domain `Event`, or returns `UnreadableEvent`. Both are pure and total.
 
-Changing an event (docs/persistence.md): add payload fields with defaults only; a rename or a
-removal is a new `event_version`, read by a new case in `upcast`; never change what an old version
-means. The golden corpus in `contracts/events/ledger/` holds old events every version must read.
+Changing an event (docs/persistence.md): add payload fields with defaults only; a rename, a
+removal, or a new field an old reader would misread is a new `event_version` of that one event
+type, read by a new case in `upcast`; never change what an old version means. The golden corpus in
+`contracts/events/ledger/` holds old events every version must read.
 """
 
 from collections.abc import Mapping
@@ -17,8 +18,13 @@ from ledger.core.command import CommandId
 from ledger.core.event import AccountClosed, AccountOpened, Deposited, Event, Withdrew
 from ledger.core.money import MAX_MINOR_UNITS, Amount
 
-CURRENT_VERSION: Final = 1
-"""The `event_version` `encode` writes. Raise it only together with a new case in `upcast`."""
+CURRENT_VERSIONS: Final[Mapping[str, int]] = {
+    "AccountOpened": 1,
+    "Deposited": 1,
+    "Withdrew": 1,
+    "AccountClosed": 1,
+}
+"""The `event_version` `encode` writes for each type. Raise one only with its new `upcast` case."""
 
 
 @final
@@ -46,42 +52,44 @@ def encode(event: Event) -> StoredEvent:
     """Write `event` as the current version of its stored form."""
     match event:
         case AccountOpened(at):
-            return StoredEvent("AccountOpened", CURRENT_VERSION, {"at": at})
+            return _current("AccountOpened", {"at": at})
         case Deposited(at, amount):
-            return StoredEvent(
-                "Deposited", CURRENT_VERSION, {"at": at, "amount": amount.minor_units}
-            )
+            return _current("Deposited", {"at": at, "amount": amount.minor_units})
         case Withdrew(at, amount):
-            return StoredEvent(
-                "Withdrew", CURRENT_VERSION, {"at": at, "amount": amount.minor_units}
-            )
+            return _current("Withdrew", {"at": at, "amount": amount.minor_units})
         case AccountClosed(at):
-            return StoredEvent("AccountClosed", CURRENT_VERSION, {"at": at})
+            return _current("AccountClosed", {"at": at})
 
 
 def upcast(stored: StoredEvent) -> Event | UnreadableEvent:
     """Read a stored event of any known version as the current domain event.
 
+    Each case matches one event type at one version, so a new version of one type is one new case.
     Payload fields this version does not know are ignored, so a newer writer's additions don't
     break an older reader.
     """
     unreadable = UnreadableEvent(stored.event_type, stored.event_version)
     at = _unsigned(stored.payload, "at")
-    if stored.event_version != CURRENT_VERSION or at is None:
+    if at is None:
         return unreadable
     command = CommandId(at)
     amount = _unsigned(stored.payload, "amount")
-    match stored.event_type, amount:
-        case "AccountOpened", _:
+    match stored.event_type, stored.event_version, amount:
+        case "AccountOpened", 1, _:
             return AccountOpened(command)
-        case "Deposited", int():
+        case "Deposited", 1, int():
             return Deposited(command, Amount(amount))
-        case "Withdrew", int():
+        case "Withdrew", 1, int():
             return Withdrew(command, Amount(amount))
-        case "AccountClosed", _:
+        case "AccountClosed", 1, _:
             return AccountClosed(command)
         case _:
             return unreadable
+
+
+def _current(event_type: str, payload: Mapping[str, object]) -> StoredEvent:
+    """`payload` stored under `event_type` at that type's current version."""
+    return StoredEvent(event_type, CURRENT_VERSIONS[event_type], payload)
 
 
 def _unsigned(payload: Mapping[str, object], field: str) -> int | None:

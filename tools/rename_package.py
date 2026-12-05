@@ -13,6 +13,9 @@ refuses unless the owner allows it, so the old and the new paths of each example
 are written to tidy's `BOOTSTRAP_ALLOWANCE` for the owner to review: the old ones go in this
 PR, the new ones when the example domain is replaced.
 
+Prose calls the example by its domain (bank accounts), never by the package name, so after a
+rename the docs don't read as if the example were the new product (a template test keeps it so).
+
 Afterwards run `uv lock` (owner-approved), `uv run ruff format .` and the gate, and commit the
 result as one PR (docs/repository-setup.md#starting-a-new-project).
 """

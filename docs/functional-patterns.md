@@ -2,7 +2,7 @@
 
 This template uses eight functional programming techniques. Each one turns a kind of agent mistake
 into something a machine catches: the type checker, a lint, an architecture contract, a property, a
-contract scenario or a symbolic search. Keep them when you replace the example ledger with your own
+contract scenario or a symbolic search. Keep them when you replace the bank-account example with your own
 domain.
 
 Python enforces less than Rust by construction: nothing stops a determined `object.__setattr__` on
@@ -105,7 +105,7 @@ might miss.
 **Ids get `NewType`; quantities get a class.** A `NewType` is checked statically only (at runtime
 it returns its argument unchanged) and its arithmetic returns the base type: `Cents(5) - Cents(9)`
 is the `int` `-4`. That is harmless for an id, which has no arithmetic, and wrong for money, which
-needs a range and checked operations. Use integer minor units for a fixed-currency ledger; use
+needs a range and checked operations. Use integer minor units for fixed-currency amounts; use
 `Decimal` with an explicit quantum when amounts need sub-unit precision. (The money choice is
 design reasoning, not a research result.)
 
@@ -190,9 +190,9 @@ and before an agent stops (`.claude/hooks/`), and in CI.
 Add these when a project needs them.
 
 - **Effects as data:** the core returns a closed union of effect dataclasses, such as
-  `SendPayment` or `ScheduleRetry`, and the shell interprets them. The ledger only returns events.
+  `SendPayment` or `ScheduleRetry`, and the shell interprets them. The example only returns events.
 - **Injected facts:** time, exchange rates and authorization decisions passed in as arguments
-  rather than read by the core. The ledger doesn't need any yet.
+  rather than read by the core. The example doesn't need any yet.
 - **Typestate** for protocol order, with generic classes (`Connection[Unauthenticated]` →
   `Connection[Authenticated]`).
 - **Relational checks between old and new code** for refactors that claim to change nothing: run

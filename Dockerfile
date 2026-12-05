@@ -1,4 +1,4 @@
-# The ledger HTTP service. Bases are pinned by digest; Renovate proposes digest bumps. The image
+# The example's HTTP service. Bases are pinned by digest; Renovate proposes digest bumps. The image
 # holds the locked runtime dependencies only (no dev tools) and runs as a non-root user.
 FROM ghcr.io/astral-sh/uv:0.11.6@sha256:b1e699368d24c57cda93c338a57a8c5a119009ba809305cc8e86986d4a006754 AS uv
 

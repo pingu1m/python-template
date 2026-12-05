@@ -1,7 +1,7 @@
 [project]
 name = "ledger"
 version = "0.1.0"
-description = "An event-sourced example ledger: a pure decider core, a thin shell, machine-checked evidence."
+description = "An event-sourced bank-account example: a pure decider core, a thin shell, machine-checked evidence."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"

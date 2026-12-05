@@ -56,9 +56,11 @@ does not change meaning" needs no RFC; official):
 A spec PR changes `specs/` and `contracts/` only (the spec table in `tests/laws.py`, and the Lean
 model in `verification/` where the project has one, change in the implementation PR,
 owner-approved); the implementation lands in later PRs against the
-merged spec. The spec PR sets the spec's `**Status:** draft`, so the tests it names that don't
-exist yet are pending rather than failing ([below](#the-spec-package)), and the implementation PR
-sets it to `approved` once that evidence exists. Plans follow [plans/README.md](../plans/README.md). Design decisions that change
+merged spec. For a new spec, the spec PR sets `**Status:** draft`, so the tests it names that
+don't exist yet are pending rather than failing ([below](#the-spec-package)), and the
+implementation PR sets it to `approved` once that evidence exists. A spec that is already
+`approved` stays approved: the spec PR marks only the new version's rows and scenarios pending
+([changing an approved spec](#changing-an-approved-spec)). Plans follow [plans/README.md](../plans/README.md). Design decisions that change
 structure, a dependency, an interface or a gate become ADRs (`docs/adr/0000-template.md`; the
 triggers are in `AGENTS.md`). ADRs are cheap but nearly evidence-free on outcomes: about 63% of
 5,800 open-source ADRs were created already "accepted", and links to quality were small (study).
@@ -83,15 +85,48 @@ exist, or if the `replay-matches` invariant is missing
 
 | `**Status:**` | Evidence that doesn't exist yet | Everything else |
 |---|---|---|
-| `draft` | reported as `pending (draft spec): ...`; the gate passes | strict: each row names evidence, `replay-matches` exists, names are unambiguous |
-| `approved`, anything else, or none | fails the gate | strict |
+| `draft` | reported as `pending: ...`; the gate passes | strict: each row names evidence, `replay-matches` exists, names are unambiguous; no event corpus yet |
+| `approved`, anything else, or none | fails the gate, except in a row marked `pending:` ([below](#changing-an-approved-spec)) | strict |
 
 So the lifecycle is: the spec PR merges the spec as `draft` (green, with its pending list in the
 gate log); the implementation PR writes the tests and sets `approved`, which makes the check
 strict again. A spec can't be approved with evidence that doesn't exist, because that PR fails.
 Two more rules keep the evidence honest whatever the status: a cited name must be defined once in
 `src/` or `tests/`, and no two specs may cite the same name, so a new spec can't pass on another
-domain's tests.
+domain's tests. In the Evidence column, backticks hold evidence only: a test, law or class name,
+or a path from the repository root (`contracts/events/<domain>/v2/`, not a bare `v2`); a backticked
+token that is neither, such as `2^64 - 1`, is read as prose.
+
+A draft spec has no event corpus (`contracts/events/<domain>/`): stored events come with the code
+that writes them, in the implementation PR. replay-check fails a draft that has one, because a
+draft's histories are not replayed, and setting a released spec back to draft would silently stop
+checking them.
+
+### Changing an approved spec
+
+After release the spec stays `approved`, so replay-check keeps running every existing scenario and
+corpus folder through the PR. The spec PR (`specs/` and `contracts/` only) writes the new version:
+
+- **New rows:** start the Evidence cell with `pending:`. Only that row's missing evidence is
+  pending; every unmarked row stays strict. A pending row whose evidence all exists fails the gate,
+  so the implementation PR drops the marker.
+
+  ```markdown
+  | `desk-booking` | the desk may book a blocked patient | pending: property `test_desk_books_blocked` |
+  ```
+
+- **A changed row:** keep the approved row as it is and add the new wording as a new pending row
+  with its own id (`strike-limit-v2`); the implementation PR deletes the old row and drops the
+  marker. The approved row stays enforced until then.
+- **New scenarios:** name them `contracts/<domain>/<name>.scenario.pending`. No test or
+  replay-check runs them, and the contract test fails once the core satisfies one, so the
+  implementation PR renames it to `.scenario`. Never rename an existing scenario to `.pending`:
+  it holds, so the same test fails.
+- **A new event version's corpus folder** (`contracts/events/<domain>/v2/`) lands in the
+  implementation PR, with the upcaster that reads it ([persistence.md](persistence.md#event-versioning-and-upcasters)).
+
+The implementation PR writes the evidence, drops every `pending:` marker, renames the pending
+scenarios and adds the corpus folder; the gate is then strict on the whole spec again.
 
 Keep specs small. Write invariants only for rules that would actually hurt if broken; a handful per
 domain is right, dozens is a burden.
@@ -104,7 +139,7 @@ formats, not the toolkits (Spec Kit, Kiro, OpenSpec): none publishes outcome evi
 ### Scenarios copied from another repository
 
 When another repository owns a domain this service also implements (another backend, or the Rust
-template's same ledger), copy its scenarios with a lock instead of rewriting them: each file goes
+template's same bank-account example), copy its scenarios with a lock instead of rewriting them: each file goes
 into `contracts/<domain>/` unchanged, with one lock per file, `contracts/<domain>/<name>.lock.json`,
 holding `source` (the repository), `commit` (a full merged commit id), `path` (the file there) and
 `sha256`. A disagreement is a spec question for that repository's owner, never an edit to the copy;

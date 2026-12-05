@@ -28,7 +28,7 @@ work than it does in the Rust template.
    concurrency simulation in the gate; mutation testing on changed files for PRs; CrossHair as
    non-blocking symbolic search; a differential test against a proved Lean model
    ({% if formal_model %}`verification/lean-model/`, the `lean` job{% else %}opt-in since ADR 0002; this project has none{% endif %}); an evidence file bound to the commit.
-7. **Proofs live outside Python.** The ledger's laws are proved about a Lean model and Python is
+7. **Proofs live outside Python.** The example's laws are proved about a Lean model and Python is
    checked against it; a rule that needs a proof about shipped code moves to a Rust core (PyO3).
 
 ## Consequences

@@ -34,9 +34,10 @@ or contradict `specs/`, ask at most five targeted questions in the issue, label 
 | bug fix | no if the code is wrong; if the spec is wrong it is new behavior | no; a failing test first | machine evidence |
 | new behavior | **yes, a separate spec PR merged first** | yes | spec owner (CODEOWNERS) |
 
-A spec PR changes `specs/` and `contracts/` only, with the spec at `Status: draft` (evidence not written
-yet is pending, not failing); the implementation PR adds the evidence and sets `approved`. Never
-edit a spec and the core in the same PR.
+A spec PR changes `specs/` and `contracts/` only. A new spec is at `Status: draft` (evidence not
+written yet is pending, not failing) and the implementation PR sets `approved`; an approved spec
+stays approved and marks its new rows `pending:` and new scenarios `.scenario.pending`
+(docs/spec-governance.md#changing-an-approved-spec). Never edit a spec and the core in the same PR.
 Propose an ADR (`docs/adr/0000-template.md`, status `proposed`) when a change alters structure
 (layers, packages, the core/shell split), a non-functional choice (security, availability, a
 performance budget), a dependency or toolchain, an interface (a published API, event schema or
@@ -84,8 +85,8 @@ Every PR says which one it is (the PR template asks):
 - Architecture: `.importlinter`. `ledger.core` imports nothing from the shell, the CLI, Pydantic,
   or any I/O, clock, randomness, OS or network module; layers go cli, http and replay-check → shell → core.
 - Spec evidence: every invariant row in `specs/*.md` names a test, law or contract that exists
-  (pending only while the spec is `draft`), defined once and cited by one spec; every spec has
-  `replay-matches`.
+  (pending only while the spec is `draft` or the row is `pending:`), defined once and cited by one
+  spec; every spec has `replay-matches`.
 - Tidy (`tools/tidy.py`): files ≤ 800 lines; suppressions give a reason; to-dos name an issue; no
   commented-out code; no change-history comments; module constants have a docstring; the guard
   config stays; `tools/` uses the standard library only; no assertion that is always true; no
@@ -150,8 +151,8 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
   approves the edit (the session asks). A failing contract means the code changed behavior; fix the
   code, don't edit the contract.
 - Stored data and the API: `migrations/`, `contracts/api/`, `contracts/events/`,
-  `src/ledger/core/upcast.py` and `copier.yml`. Migrations and the event corpus are append-only
-  (tidy checks it); edits ask the owner first.
+  `src/ledger/core/upcast.py`, and `copier.yml` in the template repository. Migrations and the
+  event corpus are append-only (tidy checks it); edits ask the owner first.
 - Dependencies and gates: `pyproject.toml`, `tools/`, `.claude/`, and the skill evals in `evals/`.
   Edits ask the owner first; so do `uv add`, `uv lock` and `uv remove`.
 - The laws and the proved model: `tests/laws.py` and `verification/`. Edits ask the owner first.
