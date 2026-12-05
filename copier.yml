@@ -4,13 +4,12 @@
 _min_copier_version: "9.19.1"
 _templates_suffix: ".jinja"
 _answers_file: .copier-answers.yml
-# The plain files below have a `.jinja` twin that renders to the same path; a test keeps each pair
-# in step (tests/tools/test_template_files.py).
+# `README.md` and `.github/CODEOWNERS` have a `.jinja` twin: Copier writes the rendered twin and
+# skips the plain file. Never list them here, or the project gets neither. A test keeps each pair in
+# step (tests/tools/test_template_files.py).
 _exclude:
   - copier.yml
   - .git
-  - README.md
-  - .github/CODEOWNERS
 
 project_name:
   type: str

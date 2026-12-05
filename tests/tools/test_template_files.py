@@ -1,8 +1,8 @@
 """Each Copier `.jinja` twin renders, with the default answers, to the plain file beside it.
 
 The template repository keeps both: the plain file is what GitHub and the gate read here, the twin
-is what Copier writes into a new project (`copier.yml` excludes the plain one). Editing one without
-the other fails this test.
+is what Copier writes into a new project (Copier skips a file whose `.jinja` sibling exists).
+Editing one without the other fails this test.
 """
 
 import re
@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 TWINS = ("README.md", ".github/CODEOWNERS")
 """The plain files that have a `.jinja` twin."""
+
+pytestmark = pytest.mark.skipif(
+    not (ROOT / "copier.yml").exists(), reason="a project made from the template has no twins"
+)
 
 
 def default_answers(copier_yml: str) -> dict[str, str]:
@@ -49,8 +53,8 @@ def test_the_twin_renders_to_the_plain_file(plain: str) -> None:
 
 
 @pytest.mark.parametrize("plain", TWINS)
-def test_copier_skips_the_plain_file(plain: str) -> None:
-    assert f"  - {plain}\n" in (ROOT / "copier.yml").read_text()
+def test_copier_does_not_exclude_the_rendered_twin(plain: str) -> None:
+    assert f"  - {plain}\n" not in (ROOT / "copier.yml").read_text()
 
 
 def test_render_substitutes_only_names() -> None:

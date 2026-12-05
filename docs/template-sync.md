@@ -17,10 +17,12 @@ so this repository stays a runnable, gated project. Two questions:
 | Question | Default | Used in |
 |---|---|---|
 | `project_name` | `python-template` | the README title (`README.md.jinja`) |
-| `owner` | `pingu1m` | every line of `.github/CODEOWNERS.jinja` |
+| `owner` | `pingu1m` | every line of *.github/CODEOWNERS.jinja* |
 
 Each `.jinja` twin renders, with the defaults, to the plain file next to it;
-`tests/tools/test_template_files.py` fails when the two drift. `specs/`, the package name and the
+`tests/tools/test_template_files.py` fails when the two drift. Copier writes the rendered twin in
+place of the plain file and leaves out `copier.yml`, so in a project made from the template that
+test skips itself and the twins don't exist. `specs/`, the package name and the
 crate-style names are not templated: rename them by hand when you start
 ([repository-setup.md](repository-setup.md#starting-a-new-project)).
 
