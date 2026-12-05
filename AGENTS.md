@@ -29,7 +29,7 @@ uv run lint-imports                       # architecture contracts
 | After you… | Run |
 |---|---|
 | change `src/ledger/core` | `uv run pytest tests/core`; CrossHair searches the laws in CI (local: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py`) |
-| change a ledger rule | it's a spec change: update `specs/` and `contracts/` (owner-approved) first |
+| change a ledger rule | it's a spec change: update `specs/`, `contracts/` and `verification/lean-model` (all owner-approved) first |
 | change `src/ledger/shell` | `uv run pytest tests/shell` (includes the concurrency simulation) |
 | finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants main` (CI runs it on PRs) |
 | add a module | keep it in a layer of `.importlinter` and add it to the codemap in `ARCHITECTURE.md` |
@@ -97,6 +97,7 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
 - Public modules, classes and functions get a docstring that is their contract: what it does, what
   it returns, what it rejects. Private helpers usually need none.
 - Never commit commented-out code; delete it (git remembers).
+- Never keep two values in sync with a comment ("same as X"); give the value one home and import it.
 
 ## Owner-approved zones
 
@@ -105,6 +106,9 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
   code, don't edit the contract.
 - Dependencies and gates: `pyproject.toml`, `tools/`, `.claude/`. Edits ask the owner first; so do
   `uv add`, `uv lock` and `uv remove`.
+- The laws and the proved model: `tests/laws.py` and `verification/`. Edits ask the owner first.
+  You may fix a proof step; never weaken a theorem's statement or a law, strengthen a
+  precondition, add an axiom or `sorry`, or switch a check off.
 
 ## No-go zones (only a human changes these)
 
@@ -115,5 +119,5 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
 
 ## Git
 
-- Stage only the files you changed. Never `git add -A`, never force-push, never `--no-verify`.
+- Stage only the files you changed. Never `git add -A` or `git add .`, never force-push, never `--no-verify`.
 - Never delete a file you didn't create without asking.

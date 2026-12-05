@@ -12,4 +12,7 @@ from hypothesis import settings
 
 settings.register_profile("dev", deadline=None, print_blob=True)
 settings.register_profile("ci", deadline=None, print_blob=True, derandomize=True, database=None)
-settings.load_profile("ci" if os.environ.get("CI") else "dev")
+IN_CI = bool(os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))
+"""Whether this run is in CI: most services set `CI`; GitHub Actions also sets `GITHUB_ACTIONS`."""
+
+settings.load_profile("ci" if IN_CI else "dev")

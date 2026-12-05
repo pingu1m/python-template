@@ -60,6 +60,10 @@ include a `replay-matches` invariant or the spec-evidence check fails.
   Generate amounts right at the edges (`balance_and_amount` in `tests/strategies.py`): random
   values almost never hit "exactly the balance".
 - **Contract scenarios** exercising each error code.
+- **The Lean model** (`verification/lean-model/`, owner-approved): a changed rule changes the model
+  and its theorems too, and the oracle in `Main.lean` must still agree with the Python core on
+  `tests/core/test_lean_oracle.py`. A new domain gets its own model or says in its spec that it
+  has none.
 - If the shell gains concurrency, extend the state machine in `tests/shell/test_simulation.py`.
 
 ## 5. Check
@@ -68,7 +72,11 @@ include a `replay-matches` invariant or the spec-evidence check fails.
 uv run pytest tests/core
 uv run python -m tools.gate ci
 uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py
+cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean && cd ../..
+LEDGER_LEAN_ORACLE=verification/lean-model/.lake/build/bin/ledger-oracle uv run pytest tests/core/test_lean_oracle.py
 ```
 
-Never weaken a spec row, scenario, property or law to make a change pass. If a law is wrong, that
-is a spec change for a human.
+Without the oracle built, the oracle tests skip; a skip is not a pass. CI's `lean` job runs them.
+
+Never weaken a spec row, scenario, property, law or theorem to make a change pass. If a law is
+wrong, that is a spec change for a human.

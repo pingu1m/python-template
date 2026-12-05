@@ -33,14 +33,17 @@ record the upstream commit, and update by diffing.
 
 ## Hooks and permissions
 
-The template's hooks format and lint after every edit and run Ruff, basedpyright and the tests
-before an agent may stop. Permissions:
+The template's hooks format and lint after every edit and run Ruff, basedpyright, Import Linter,
+tidy, spec-evidence and the tests before an agent may stop, whenever anything changed. Every
+protected path has both an `Edit(...)` and a `Write(...)` entry. Permissions:
 
 - **allow** the gate, the test, lint and type tools, `uv sync --locked`;
 - **ask** before `uv add`, `uv remove`, `uv lock`, `uv pip`, commits, pushes, and edits to
-  `specs/`, `contracts/`, `pyproject.toml`, `tools/` and `.claude/`;
+  `specs/`, `contracts/`, `pyproject.toml`, `tools/`, `.claude/`, `verification/` and
+  `tests/laws.py`;
 - **deny** edits to `.github/`, `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `uv.toml`,
-  `uv.lock` and `.python-version`; destructive git; `uv publish`; reading `.env`; merging PRs and
+  `uv.lock` and `.python-version`; destructive git and `git add -A` / `git add .`; `uv publish`;
+  reading `.env`; merging PRs and
   changing repository settings.
 
 Hooks only apply to Claude Code; for other agents, CI is the gate.

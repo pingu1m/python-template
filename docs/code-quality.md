@@ -1,8 +1,11 @@
 # Code quality
 
-How code in this template should read, and which tool holds each rule in place. The evidence level
-of each rule is marked: most style rules are conventions from PEP 8, PEP 257 and the Google Python
-Style Guide, not research results, and the size limits are prompts to look, not evidence.
+How code in this template should read, and which tool holds each rule in place. Each rule is
+tagged with its evidence: **official** (PEP 8, PEP 257, the typing docs, a tool's own
+documentation), **guideline** (one organization's documented opinion, such as the Google Python
+Style Guide or Microsoft's Pragmatic Rust Guidelines), or **study** (measured data). A rule with
+none of these is flagged **opinion**. Most rules here are official or guideline, not measurement;
+the size limits are conventions with no study behind any particular number.
 
 The empirical case for the gates is narrow but consistent: in 1,210 merged agent bug-fix PRs across
 206 Python repositories, 89% of the new static-analysis issues were code smells, 7% security
@@ -13,7 +16,7 @@ gates help is narrower still: feeding a tool's findings back into the agent's lo
 tool flags (see [Evidence](#evidence-do-gates-and-rules-help)); whether smell-specific gates
 improve real agent PRs is unmeasured.
 
-## Naming (PEP 8)
+## Naming (official: PEP 8)
 
 - `snake_case` for functions, methods, variables and modules; `CapWords` for classes and type
   aliases; `UPPER_CASE` for module-level constants. Ruff's `N` rules check the first two; no rule
@@ -21,8 +24,8 @@ improve real agent PRs is unmeasured.
 - A name says what a thing **is** or **does** in the domain: `Amount`, `decide`, `InsufficientFunds`.
 - No weasel words: `Manager`, `Service`, `Helper`, `Util`, `Handler` as a class name, `Data`,
   `Info`. If you can't name it without one, the responsibility isn't clear yet. The ledger's
-  application step is a function called `handle`, not a `LedgerService`. (One organization's
-  guideline, Microsoft's; opinion, not evidence.)
+  application step is a function called `handle`, not a `LedgerService`. (Guideline:
+  Microsoft's M-WEASEL-WORDS.)
 - Give distinct things distinct names even when Python's namespaces would allow reuse: the
   command is `OpenAccount`, the status `Open`, the event `AccountOpened`.
 
@@ -55,23 +58,7 @@ you read (Ruff's own advice). Add a group deliberately, one at a time.
 Tests may use `assert`, skip docstrings and use literal numbers (`per-file-ignores`). `tools/` may
 call subprocesses with fixed arguments.
 
-**Size limits are prompts, not evidence.** No threshold here has defect data behind it:
-
-- McCabe's 10 came from experience "in a particular context", in the words of the benchmark study
-  below. Pylint's 5 arguments, 12 branches, 6 returns and 50 statements, SonarQube's cognitive
-  complexity 15 and this template's 800 lines are defaults. (Convention.)
-- The best-known derived thresholds (Alves et al., ICSM 2010: complexity 6/8/14, method size
-  30/44/74 lines, 2/3/4 parameters) are percentiles of 100 Java and C# systems, never checked
-  against defects. (Study, but not of defects or of Python.)
-- On Python fragments labelled by 37 developers, a "Long Method ≥ 67 lines" rule had precision 1.00
-  and recall 0.05: a fixed line count misses most of what people call too long. (Preprint, SBES 2026.)
-- Complexity is not just size: across 17.6M Java methods and 6.3M C functions the R² between
-  cyclomatic complexity and lines is only 0.40-0.44. So capping both length (`PLR0915`) and
-  complexity (`C901`) is defensible, even though neither value is. (Study, JSEP 2015.)
-
-Clippy's maintainers retreated from "cognitive complexity" because it can't be measured well. When
-a limit fires, look: usually the function does two jobs (the ledger's `_decide_open` became three
-functions for that reason). If it truly doesn't, suppress the one line with a reason.
+Size limits are prompts to look, not targets: see [Size limits](#size-limits-prompts-to-look-not-targets).
 
 ## Suppressions
 
@@ -103,6 +90,9 @@ value = compute()  # noqa: PLR2004 -- the protocol fixes this port
   so it can't guard an invariant. attrs earns its place only when many classes need declarative
   validators. (Opinion, from probes of attrs 26.1 and msgspec 0.23; no independent benchmark
   survived the research.)
+- Only mypy flags `dataclasses.replace(x, wrong_field=...)`; basedpyright 1.40 and ty 1.0 don't,
+  so a misspelled field in `replace` fails only when the line runs. Every `replace` call needs a
+  test that reaches it (probed 2026-12).
 - At the edge, parse into these types instead of passing dicts or Pydantic models inward: parse,
   don't validate. The boundary model is `ConfigDict(strict=True, extra="forbid", frozen=True)`
   with a `Literal`-tagged discriminated union and ranges in the type (`src/ledger/cli.py`).
@@ -156,7 +146,7 @@ The template starts at zero diagnostics and needs no ratchet. To adopt the confi
   writing a `ReadOnly` TypedDict key, item assignment on a `tuple` and `frozenset.add`. None of
   them flags `object.__setattr__` or mutating a list held by a frozen object (probed 2026-12-02).
 - `ReadOnly` (PEP 705) applies to TypedDict keys only and is static-only; use it for boundary
-  shapes, not core invariants. `ReadOnly` attributes on classes (PEP 767) are a draft, and
+  shapes, not core invariants (official: PEP 705). `ReadOnly` attributes on classes (PEP 767) are a draft, and
   `frozendict` (PEP 814) arrives in 3.15; neither exists on 3.14.
 
 ## Errors
@@ -190,6 +180,9 @@ make the caller handle. The tool behavior below was probed against this repo's c
 - Translating an error: `raise DomainSpecific(...) from err`. Only adding context and keeping the
   type: `err.add_note(...)`, then `raise` (PEP 678). Data a caller must read is a typed attribute,
   never text in the message or a note.
+- Ruff's `SIM105` offers `contextlib.suppress(X)` in place of `try: ... except X: pass`. That fix
+  still swallows the error, and once applied no rule flags it (`S110` sees only the `try` form).
+  Never apply it to silence `S110`: handle the error or let it propagate.
 - `except*` re-raises what it doesn't match, but `except* X: pass` still swallows `X`; `S110` fails
   it here. Use groups only in the shell (`asyncio.TaskGroup`); the core has no concurrency.
 - Never `assert` to validate input; asserts vanish under `python -O` (Ruff `S101` outside tests).
@@ -226,34 +219,49 @@ mechanically by tidy:
 - **change-history comments** ("added", "previously", "now uses"): describe the end state.
 - **to-dos without an issue**: `TODO(#123)`.
 
-## Deep vs shallow: function and module size
+## Size limits: prompts to look, not targets
 
-Clean Code says functions should be very small; A Philosophy of Software Design says modules
-should be deep (a narrow interface over real work) and warns against splitting what must be read
-together. Both are **opinion**. Martin writes that he cannot cite research showing very small
-functions are better, and a 2022 review found no controlled experiments on function size
-(Braver and Feitelson). Observational data is Java or Cobol and mixed: class size correlates only
-weakly with defects, and no study finds a size threshold. Deep modules have no empirical test
-that we found.
+The limits are `C901` (complexity 10), `PLR0913`/`PLR0917` (5 arguments, 5 positional),
+`PLR0912` (12 branches), `PLR0911` (6 returns), `PLR0915` (50 statements) and tidy's 800 lines per
+file. They are conventions; no study stands behind any of these numbers:
 
-The controlled studies that exist support a narrower rule than either book:
+- McCabe's 10 came from experience "in a particular context", in the words of the benchmark study
+  below. Pylint's 5 arguments, 12 branches, 6 returns and 50 statements, SonarQube's cognitive
+  complexity 15 and this template's 800 lines are defaults. (Official: the tools' documented
+  defaults, not measured thresholds.)
+- The best-known derived thresholds (Alves et al., ICSM 2010: complexity 6/8/14, method size
+  30/44/74 lines, 2/3/4 parameters) are percentiles of 100 Java and C# systems, never checked
+  against defects. (Study, but not of defects or of Python.)
+- On Python fragments labelled by 37 developers, a "Long Method ≥ 67 lines" rule had precision 1.00
+  and recall 0.05: a fixed line count misses most of what people call too long. (Study: SBES 2026
+  preprint.)
+- Complexity is not just size: across 17.6M Java methods and 6.3M C functions the R² between
+  cyclomatic complexity and lines is only 0.40-0.44. So capping both length (`PLR0915`) and
+  complexity (`C901`) is defensible, even though neither value is. (Study: JSEP 2015.)
+- Clean Code says functions should be very small; A Philosophy of Software Design says modules
+  should be deep (a narrow interface over real work) and warns against splitting what must be
+  read together. Both are opinion: Martin writes that he cannot cite research showing very small
+  functions are better, and a 2022 review found no controlled experiments on function size
+  (Braver and Feitelson). Observational data is Java or Cobol and mixed: class size correlates
+  only weakly with defects, and no study finds a size threshold. Deep modules have no empirical
+  test that we found.
+- The controlled studies that exist support a narrower rule than either book. Extracting a method
+  helped on hard tasks and hurt on simple ones (study: Java novices, eye tracking, 2026).
+  Extracting intermediate variables helped Python-experienced readers only when the names were
+  meaningful; `tmp1` gave no benefit (study: Cates, Yunik, Feitelson). Humans split long Python
+  functions at `if` and `try` blocks, not along data flow, so "extracted" does not mean "well cut"
+  (study).
 
-- Extracting a method helped on hard tasks and hurt on simple ones (Java novices, eye tracking,
-  2026).
-- Extracting intermediate variables helped Python-experienced readers only when the names were
-  meaningful; `tmp1` gave no benefit (Cates, Yunik, Feitelson).
-- Humans split long Python functions at `if` and `try` blocks, not along data flow, so "extracted"
-  does not mean "well cut".
-
-So in this template the size limits (`C901`, `PLR09xx`, 800-line files) are prompts to look, not
-targets:
+Clippy's maintainers retreated from "cognitive complexity" because it can't be measured well. When
+a limit fires, look: usually the function does two jobs (the ledger's `_decide_open`,
+`_decide_deposit` and `_decide_withdraw` are three functions, not one, for that reason). If it truly doesn't, suppress the one line with a reason. Then:
 
 - Extract when the piece has a name that says what it does and one cohesive job. If the name would
   be `part_two` or `helper`, leave the code inline.
 - Prefer a function with a narrow signature and real work inside over a chain of one-line
   forwarders. A helper called from one place that only renames its caller's variables is shallow.
 - Choose a function over a class unless there is state that must stay consistent across calls.
-  (Convention and opinion; no evidence either way for Python.)
+  (Opinion; no evidence either way for Python.)
 - Do not split a file to get under a line limit; split when two parts have different reasons to
   change.
 
@@ -266,10 +274,10 @@ Refactoring means behavior does not change, and that has to be shown, not assume
 
 - Rope (rename, inline, move) failed on real code: a 2025 preprint found hundreds of failures
   across its refactorings on one project, caught only by a type-check comparison that cannot see
-  behavior changes (unreviewed preprint, Rope 1.3.0).
+  behavior changes (study: unreviewed preprint, Rope 1.3.0).
 - LibCST codemods are tested by before-and-after code strings; the docs promise no behavior
   guarantee.
-- Ruff fixes are marked safe or unsafe (tool documentation; not checked in this research). Review
+- Ruff fixes are marked safe or unsafe (official: Ruff's docs; not checked in this research). Review
   every fix applied with `--unsafe-fixes`.
 - Python can break the assumptions behind a catalog step: `getattr` by name, monkeypatching,
   decorators, dynamic dispatch, re-exports. A green type check after a tool edit means no new
@@ -284,12 +292,12 @@ Refactoring means behavior does not change, and that has to be shown, not assume
    the PR, assert equal results on generated inputs, delete the oracle before merge. Oracle-style
    properties are the most common real-world Hypothesis pattern (30% of 367 sampled tests), but
    Ghostwriter fully automated only 18% of the eligible ones; write these by hand.
-4. Mutation testing on the touched code: it shows whether tests 1 to 3 can fail at all. (Common
-   practice; not measured in this research.)
+4. Mutation testing on the touched code: it shows whether tests 1 to 3 can fail at all. (Opinion:
+   common practice, not measured in this research.)
 
 **Agents and refactoring.** In a 2026 benchmark, agents followed a specified refactoring well but
 often missed the refactorings humans chose when told only an area to improve. Splitting the work
-into propose, review, then implement improved alignment (CodeTaste; abstract only, not
+into propose, review, then implement improved alignment (study: CodeTaste; abstract only, not
 Python-specific). Give an agent the refactoring to perform, ask for a proposal first when you
 cannot, and keep one refactoring per commit.
 
@@ -304,7 +312,7 @@ cannot, and keep one refactoring per commit.
 | Primitive obsession | Review; the decider skill's value types | No tool |
 | Magic numbers | `PLR2004` | |
 | Dead code | `F401`/`F841`/`ARG`, mutation testing (`no tests` mutants), the coverage of contracts | File-local only; whole-program unused functions and classes: review, or a manual vulture sweep (below) |
-| Duplicated code | Review; mutation testing exposes copies that tests don't cover | Ruff doesn't detect it; token clone tools (pylint `duplicate-code`, jscpd) are argued to miss the same-logic-different-words copies agents write, so none is in the gate; add one non-blocking if copies grow |
+| Duplicated code | Review; mutation testing exposes copies that tests don't cover | No clone detector is in the gate. Ruff doesn't detect it; token clone tools (pylint `duplicate-code`, jscpd) are argued, not shown, to miss the same-logic-different-words copies agents write; add one non-blocking if copies grow |
 | Swallowed errors | `BLE001`, `E722`, `S110`/`S112` (typed handlers too), `TRY400`, `TRY203` | Log-and-swallow with `logger.exception`, `return None` from a handler, `case _:` on an outcome union: review |
 | Untyped code, `Any` | basedpyright `recommended`, `reportAny`, `reportExplicitAny` | |
 | Mutable shared state | Frozen dataclasses; `B006`/`B008`/`RUF012` | Freezing is shallow; `object.__setattr__` is not flagged |
@@ -324,7 +332,7 @@ Review is the check; the decider pattern and value types prevent the commonest o
 
 | Tool | Cost | What it found | Why it's not in the gate |
 |---|---|---|---|
-| vulture at 60% (its default) | < 1 s | 6 here, 1 real (an unused test strategy); the rest framework-called (Pydantic `model_config`, Hypothesis rules) | Too noisy to block. Fine as an occasional `uvx vulture src tests` sweep |
+| vulture at 60% (its default) | < 1 s | Here, framework-called names only (Pydantic `model_config`, Hypothesis rules) | Too noisy to block. Fine as an occasional `uvx vulture src tests` sweep |
 | vulture at 90% or 100% | < 1 s | 0 here; elsewhere 7, mostly protocol-required arguments | Covers what `F401`, `F841` and `ARG` already see |
 | Pylint `duplicate-code` (`R0801`) | 2.8 s here, 10 s at 85k lines | 0 here; real copies elsewhere | Needs a new dependency (owner decision) and has no measured precision. Compares only pairs of different files. The first candidate if copies appear: `uvx pylint --disable=all --enable=duplicate-code src tests tools` |
 | jscpd | 24 s at 85k lines | 37 clones elsewhere | Slowest, and needs Node |
@@ -340,9 +348,10 @@ this list is practitioner experience, not measurement: no study has yet counted 
 `Any`, dead code, stale comments, dependency sprawl or tautological tests in agent Python.
 
 - **Duplication instead of reuse.** Agents re-implement a helper that exists two files away: on
-  one repository, new agent functions were about 1.87× more similar to existing ones than new
-  human functions. The copies are mostly the same logic in different words, which token-based
-  clone detectors (pylint `duplicate-code`, jscpd) are argued to miss, and duplicate-code was not
+  one Python repository (crewAI), new agent functions were about 1.87× more similar to existing
+  ones than new human functions, measured by embedding similarity (study). The copies are mostly
+  the same logic in different words, which token-based clone detectors (pylint `duplicate-code`,
+  jscpd) are argued, not shown, to miss, and duplicate-code was not
   a top agent lint finding. Search before writing; reviewers watch for it; mutation testing flags
   the untested copy.
 - **Erosion over iterations.** Each extension adds a little verbosity and concentrates complexity
@@ -382,13 +391,14 @@ this list is practitioner experience, not measurement: no study has yet counted 
 | Lint and security feedback in the loop ([2508.14419](https://arxiv.org/abs/2508.14419)) | GPT-4o, Pylint and Bandit findings fed back up to 10 rounds | Flagged samples: readability > 80% → 11%, reliability (incl. broad-except) 55% → 11%, security > 40% → 13%; correctness up about 10 points | Not agentic, one model; the same tool guides and scores |
 | Located findings for Claude Code ([2611.29162](https://arxiv.org/pdf/2611.29162)) | 31 planted rule violations in 25 PRs, three Claude models | Repair rate roughly doubled (e.g. 46% → 90%); without a deletion check, agents removed the feature in far more runs | Vendor's own checker; planted defects, few Python PRs |
 | Context files, AGENTS.md ([2602.11988](https://arxiv.org/abs/2602.11988)) | SWE-bench-style resolution | Agents follow them (tools named, more tests run) but resolution moved −2% to +2.4%, not significant; cost +19–23% | Pass rate only, not quality |
-| Rule sets for Claude Code ([2604.11088](https://arxiv.org/html/2604.11088)) | 58 SWE-bench Verified tasks, Opus 4.6 | Any rules beat none, but random rules tied curated ones; removing "don't refactor unrelated code" cost 20 points | Small sample; baseline itself varied by 10 points |
+| Rule sets for Claude Code ([2604.11088](https://arxiv.org/html/2604.11088)) | 58 SWE-bench Verified tasks, Opus 4.6 | Every rule set beat no rules by 6.9–13.8 points, but no rule set beat another significantly (p = 0.697), so the study can't rank curated against random rules; removing "don't refactor unrelated code" cost about 20 points (p = .016) | Small sample; baseline itself varied by 10 points |
 | Anti-slop prompt ([SlopCodeBench](https://arxiv.org/html/2603.24755)) | Verbosity and erosion over iterations | Starting verbosity −28–36%, erosion −34–58%; the degradation rate unchanged; cost +12% | Benchmark, authors' own metrics |
 
 What follows for this template:
 
 - **The hooks are the part with evidence.** `after-edit.sh` feeds Ruff's findings back after every
-  edit and `before-stop.sh` feeds basedpyright and pytest before the agent can stop: the
+  edit and `before-stop.sh` feeds basedpyright, Import Linter, tidy, spec-evidence and pytest
+  before the agent can stop, whatever changed (specs and docs included): the
   feedback-in-the-loop shape that measurably cut lint findings. The full gate still runs in CI.
 - **AGENTS.md shapes process, not quality.** Keep it short, written by a human, and heavy on plain
   "don't" rules; the gates, not the prose, are what hold quality.

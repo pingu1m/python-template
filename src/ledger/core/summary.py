@@ -9,10 +9,12 @@ deterministic function of the log.
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from typing import final
 
 from ledger.core.event import AccountClosed, AccountOpened, Deposited, Event, Withdrew
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class AccountSummary:
     """Lifetime totals for one account, and how far into its log they reach.

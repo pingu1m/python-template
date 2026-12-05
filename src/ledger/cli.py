@@ -16,15 +16,22 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from ledger.core import (
     MAX_MINOR_UNITS,
+    AlreadyClosed,
+    AlreadyOpen,
     Amount,
+    BalanceOverflow,
     CloseAccount,
     Command,
     CommandId,
     CommandKind,
     Deposit,
+    InsufficientFunds,
+    NonZeroBalance,
+    NotOpen,
     OpenAccount,
     UnexpectedEvent,
     Withdraw,
+    ZeroAmount,
     describe,
 )
 from ledger.shell import Conflict, EventStore, HandleResult, InMemoryEventStore, handle
@@ -114,7 +121,16 @@ def _render(result: HandleResult) -> str:
             return "conflict"
         case UnexpectedEvent():
             return "corrupt history"
-        case _:
+        case (
+            tuple()
+            | AlreadyOpen()
+            | NotOpen()
+            | AlreadyClosed()
+            | ZeroAmount()
+            | InsufficientFunds()
+            | BalanceOverflow()
+            | NonZeroBalance()
+        ):
             return describe(result)
 
 

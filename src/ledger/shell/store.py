@@ -1,11 +1,12 @@
 """Where an account's events are kept: a `Protocol`, and an in-memory implementation."""
 
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, final
 
 from ledger.core import Event
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Conflict:
     """Another writer appended since the history was loaded; reload and decide again."""

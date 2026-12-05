@@ -46,7 +46,11 @@ Either way, claim "a verified core inside a tested service", never "a verified P
   every `contracts/ledger/*.scenario` line.
 - **Not covered**: inputs the generator never produces (amounts above `MAX_MINOR_UNITS` and
   malformed input never reach the oracle; `tests/test_cli.py` covers that boundary), the shell, the
-  store and concurrency (the simulation covers those).
+  store and concurrency (the simulation covers those). The blind spot is real: Cedar's
+  differential testing missed parser bugs because its generators emit only valid input, and a
+  non-termination bug because the triggering inputs are rare.
+- **Open question**: whether a long nightly differential run (Cedar runs about 6 hours per target
+  daily) finds anything the per-PR 60,000 commands miss. Not measured here, so not wired.
 
 This is how AWS's Cedar works: its proofs are about the Lean model, and the production code is tied
 to it by differential random testing. Cedar reports about 3 minutes to check all proofs and build
@@ -62,6 +66,13 @@ of range raises `OverflowError`, never wraps; a panic becomes `PanicException`, 
 that `except Exception` won't catch), so a Rust core is the next step when a rule needs a proof
 about the shipped code itself, not just about a model. Sources are under "Python verification" in
 [sources](sources.md).
+
+## Proofs and agents
+
+Agents may edit code and proof steps. They never weaken a theorem's statement or a law,
+strengthen a precondition, add an axiom, a `sorry` or a trusted function, or switch a check off.
+`verification/` and `tests/laws.py` are owner-reviewed (CODEOWNERS) and ask before an edit
+(`.claude/settings.json`); the `lean` job rejects `sorry` and non-standard axioms.
 
 ## Choose by risk
 
@@ -108,7 +119,7 @@ Setting the examples up for real surfaced problems that documentation alone woul
    was lost. Against a store with no length check it found the bug in 6 of 20 runs at 200 examples.
    Two changes made it reliable: every step does real work (each client works through a generated
    command list, as in the Rust simulation), and a sharper invariant: **every append must land on
-   exactly the history it was decided on**. Now it finds the broken store in 20 of 20 runs at 50
+   exactly the history it was decided on**. With both, it finds the broken store in 20 of 20 runs at 50
    examples, in well under a second. Always test the simulation against a deliberately broken
    implementation.
 2. **The simulation catches the real spec bug.** Reintroducing version 1's retry rule ("any id
@@ -129,8 +140,8 @@ Setting the examples up for real surfaced problems that documentation alone woul
    were real test gaps (the CLI's error text, conflict and corrupt-history rendering, the spelling
    of multi-event outcomes, an overflowing stored deposit, `handle` returning a conflict, an
    untested `main`); one was an equivalent mutant (deleting `case _: return None` changes nothing,
-   because Python returns `None` anyway), now marked `# pragma: no mutate -- reason`. After the
-   fixes: 215 killed, 0 survived, about 7.5 s for the whole package.
+   because Python returns `None` anyway), marked `# pragma: no mutate -- reason`. The whole
+   package gives 251 mutants, all killed, in about 7 s on an Apple M4 Pro.
 7. **mutmut needs care with a `src/` layout.** It copies only the configured source paths into
    `mutants/` and puts them first on the path, so mutating part of the package hides the rest
    (`No module named ledger.cli`); mutate the whole package and select changed modules by name
@@ -139,7 +150,7 @@ Setting the examples up for real surfaced problems that documentation alone woul
 8. **Pydantic's strict mode is the boundary, not the default.** Strict mode with `extra="forbid"`
    rejects `"5"`, `5.0`, `true`, `null`, `NaN`, `Infinity` and unknown fields. The Rust template's
    text parser accepts `1 open 5` and ignores the extra word; this boundary rejects the equivalent
-   JSON. Whether that is allowed is a spec question, now answered differently by the two parsers.
+   JSON. Whether that is allowed is a spec question, which the two parsers answer differently.
 9. **The Lean oracle cost almost nothing to reuse.** The model needed no change beyond comments:
    Python's `Amount` is bounded at `2^64 - 1` like the model's `maxAmount`, and both spell outcomes
    the way the scenario files do, so Lean's `Nat` and Python's `int` never disagree spuriously. A

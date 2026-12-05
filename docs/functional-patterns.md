@@ -174,6 +174,15 @@ and before an agent stops (`.claude/hooks/`), and in CI.
 | 7. Laws as properties | spec-evidence: every invariant names a test or law that exists; Hypothesis in the gate; CrossHair in CI; mutation testing on PRs checks the tests notice breakage |
 | 8. Effects behind protocols | Same as 1: the core can't perform effects, so they can only live in the shell |
 
+## Two things that are not FP techniques but make the FP pay off
+
+- **The spec and contracts are owned by a human.** Agents may draft changes, but only with the
+  owner's approval in the session (`.claude/settings.json` asks), and `.github/CODEOWNERS` requires
+  the owner's review on the PR. spec-evidence fails if a spec names evidence that doesn't exist.
+- **Every PR declares its relation** to existing behavior: **equivalence**, **same contract**,
+  **bug fix** or **new behavior** (see AGENTS.md and the PR template). Without that, an agent
+  could "prove" a change correct against a spec it weakened itself.
+
 ---
 
 ## Not in the template yet
@@ -214,12 +223,3 @@ stands:
 
 Practitioner reports (opinion, not measurement) add: projections must tolerate the same event
 twice, and snapshots must be regenerated when the aggregate's shape changes.
-
-## Two things that are not FP techniques but make the FP pay off
-
-- **The spec and contracts are owned by a human.** Agents may draft changes, but only with the
-  owner's approval in the session (`.claude/settings.json` asks), and `.github/CODEOWNERS` requires
-  the owner's review on the PR. spec-evidence fails if a spec names evidence that doesn't exist.
-- **Every PR declares its relation** to existing behavior: refactor, same behavior, bug fix or new
-  behavior (see the PR template). Without that, an agent could "prove" a change correct against a
-  spec it weakened itself.

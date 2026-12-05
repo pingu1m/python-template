@@ -24,7 +24,9 @@ Layers and core purity are enforced by Import Linter from `.importlinter`; `tool
 ## What the import contracts can and can't see
 
 Checked by planting each import in `ledger.core` and running `lint-imports` (import-linter 2.17,
-grimp 3.20):
+grimp 3.20). To repeat the check on a copy of the repository, point `PYTHONPATH` at the copy's
+`src/`: with an editable install, `lint-imports` analyses the installed package, not the files in
+the current directory, and reports a planted import as kept.
 
 | In the core | Caught by |
 |---|---|

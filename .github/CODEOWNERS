@@ -8,9 +8,13 @@
 /.claude/              @pingu1m
 /.github/              @pingu1m
 /AGENTS.md             @pingu1m
+/CLAUDE.md             @pingu1m
+/_typos.toml           @pingu1m
 # The gates themselves: changing these could switch a guarantee off.
 /tools/                @pingu1m
 /ruff.toml             @pingu1m
 /pyrightconfig.json    @pingu1m
 /.importlinter         @pingu1m
 /tests/laws.py         @pingu1m
+/tests/conftest.py     @pingu1m
+/verification/         @pingu1m

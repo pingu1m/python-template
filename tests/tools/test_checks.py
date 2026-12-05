@@ -12,6 +12,15 @@ ROOT = Path(__file__).resolve().parents[2]
 MARK = "TO" + "DO"
 """Split so the to-do rule does not fire on this file."""
 
+GUARD_FILES = sorted({path for path, _, _ in tidy.REQUIRED_LINES})
+"""The config files whose guard lines tidy requires."""
+
+SPEC_HEADER = "| Id | Invariant | Evidence |\n|---|---|---|\n"
+"""The header of an invariant table, as spec-evidence reads it."""
+
+REPLAY_ROW = "| `replay-matches` | replay equals state | `test_replay` |\n"
+"""An invariant row whose evidence exists in the scratch repository."""
+
 
 @pytest.mark.parametrize(
     ("source", "problem"),
@@ -96,6 +105,64 @@ def test_spec_rows_are_read_from_the_evidence_column() -> None:
 
 def test_every_spec_cites_evidence_that_exists() -> None:
     assert spec_evidence.check(ROOT) == []
+
+
+def _scratch_repo(root: Path, spec_rows: str) -> Path:
+    """A repository with one test, `test_replay`, and one spec with the given invariant rows."""
+    (root / "tests").mkdir()
+    _ = (root / "tests" / "test_a.py").write_text("def test_replay() -> None: ...\n")
+    (root / "specs").mkdir()
+    _ = (root / "specs" / "a.md").write_text(SPEC_HEADER + spec_rows)
+    return root
+
+
+def test_spec_evidence_passes_a_spec_whose_evidence_exists(tmp_path: Path) -> None:
+    assert spec_evidence.check(_scratch_repo(tmp_path, REPLAY_ROW)) == []
+
+
+@pytest.mark.parametrize(
+    ("rows", "problem"),
+    [
+        pytest.param(REPLAY_ROW + "| `x` | rule | none yet |\n", "names no evidence", id="none"),
+        pytest.param(
+            REPLAY_ROW + "| `x` | rule | `test_gone` |\n", "`test_gone`, which does not", id="name"
+        ),
+        pytest.param(
+            REPLAY_ROW + "| `x` | rule | `tests/gone.py` |\n", "`tests/gone.py`, which", id="path"
+        ),
+        pytest.param(
+            "| `x` | rule | `test_replay` |\n", "missing the `replay-matches`", id="replay"
+        ),
+    ],
+)
+def test_spec_evidence_rejects_a_spec_without_real_evidence(
+    tmp_path: Path, rows: str, problem: str
+) -> None:
+    problems = spec_evidence.check(_scratch_repo(tmp_path, rows))
+    assert any(problem in line for line in problems), problems
+
+
+def _copy_guard_files(root: Path) -> Path:
+    for name in GUARD_FILES:
+        _ = (root / name).write_text((ROOT / name).read_text())
+    return root
+
+
+def test_tidy_passes_the_guard_files_as_they_are(tmp_path: Path) -> None:
+    assert tidy.check(_copy_guard_files(tmp_path)) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [pytest.param(path, line, id=f"{path} {line}") for path, line, _ in tidy.REQUIRED_LINES],
+)
+def test_tidy_rejects_a_removed_guard_line(tmp_path: Path, path: str, line: str) -> None:
+    guarded = _copy_guard_files(tmp_path) / path
+    kept = [
+        kept for kept in guarded.read_text().splitlines() if kept.split("  #")[0].strip() != line
+    ]
+    _ = guarded.write_text("\n".join(kept) + "\n")
+    assert f"{path}: missing `{line}`" in "\n".join(tidy.check(tmp_path))
 
 
 def test_changed_files_map_to_mutant_globs() -> None:
