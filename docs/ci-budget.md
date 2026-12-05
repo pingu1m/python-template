@@ -120,7 +120,14 @@ runs (2026-12-04, wall time per job, setup included):
 | `lean` | yes | 10 | 34–50 s |
 | `mutants` | once PRs are flowing ([setup](repository-setup.md)) | 15 | 11–37 s (pull requests only) |
 | `crosshair` | no (`continue-on-error`) | 10 | 11–19 s |
-| `evidence` | no (runs after the others, bundles their results) | 5 | not measured yet |
+| `store-integration` | no (its result is in the evidence bundle) | 10 | 32–34 s (Postgres service, squawk, the whole suite) |
+| `package` | no (its result is in the evidence bundle) | 15 | 35–37 s (image build, provenance, SBOM, OCI archive) |
+| `evidence` | no (runs after the others, bundles their results) | 5 | 13–18 s |
+
+The new rows, and `mutants` at 1 min 34 s to 2 min 33 s when a PR touches most of the package
+(1,049 mutants against a Postgres service), are from the three CI runs of the PR that added the
+service shell (2026-12-05). `verify-main.yml` runs the same jobs once per merge, plus `mutants` on
+the push (30-minute ceiling).
 
 `mutants` keeps its 15-minute ceiling: a large diff mutates more code, and the measured runs are
 far below 10 minutes.
