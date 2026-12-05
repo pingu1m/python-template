@@ -4,9 +4,11 @@
 
 | Module | Layer | Job (one sentence) | Must not import |
 |---|---:|---|---|
-| `src/ledger/core` | 1 | The pure decision core: commands in, events out, state folded from events. | `ledger.shell`, `ledger.cli`, Pydantic, any I/O, clock, randomness, OS or network module |
-| `src/ledger/shell` | 2 | The imperative shell: load history, ask the core, append events. Owns every effect. | `ledger.cli` |
+| `src/ledger/core` | 1 | The pure decision core: commands in, events out, state folded from events. | `ledger.shell`, the entry points, Pydantic, FastAPI, psycopg, OpenTelemetry, any I/O, clock, randomness, OS or network module |
+| `src/ledger/shell` | 2 | The imperative shell: load history, ask the core, append events. Owns every effect: `store.py` (the in-memory store), `pg_store.py` (Postgres, the summary projection and its checkpoint), `recorded.py` (corpus and scenario files), `telemetry.py` (traces, metrics, JSON logs). | the entry points |
 | `src/ledger/cli.py` | 3 | A thin entrypoint (`ledger`) that parses JSON lines strictly and calls the shell. | — |
+| `src/ledger/http` | 3 | The FastAPI service: one command endpoint, one read endpoint, errors as stable codes; `openapi.py` writes and checks `contracts/api/ledger.openapi.json`. | — |
+| `src/ledger/replay_check.py` | 3 | `python -m ledger replay-check`: replays scenario files, the event corpus or a database through the core's invariant predicates. | — |
 | `tools/` | — | The project's tooling: the gate, tidy, spec-evidence, evidence, the skill-eval grader. | Anything outside the standard library |
 | `evals/` | — | Fixed task sets for the in-house skills, graded offline by `tools/skill_eval.py`. | — |
 
@@ -21,6 +23,8 @@ Layers and core purity are enforced by Import Linter from `.importlinter`; `tool
 | `account.py` | `Status`, `Account`, `decide`, `evolve`, `replay` |
 | `outcome.py` | `describe`: an outcome in the contract scenarios' vocabulary |
 | `summary.py` | `AccountSummary`, `project`, `catch_up`: a read model folded from the log, with its tracking position |
+| `upcast.py` | `StoredEvent`, `encode`, `upcast`: the stored event format and its versions, pure |
+| `invariants.py` | The spec's invariants as predicates over a log, shared by the tests and `replay-check` |
 
 ## What the import contracts can and can't see
 

@@ -1,4 +1,4 @@
-"""Hypothesis settings shared by every test.
+"""Hypothesis settings shared by every test, and the PostgreSQL fixtures (`tests/postgres.py`).
 
 Deadlines are off because shared CI runners pause at random and a slow example is not a bug. In CI
 the search is derandomized, so a failure reproduces from the commit alone. This `ci` profile
@@ -16,3 +16,5 @@ IN_CI = bool(os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))
 """Whether this run is in CI: most services set `CI`; GitHub Actions also sets `GITHUB_ACTIONS`."""
 
 settings.load_profile("ci" if IN_CI else "dev")
+
+pytest_plugins = ("tests.postgres",)

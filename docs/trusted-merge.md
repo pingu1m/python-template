@@ -63,6 +63,7 @@ exact content.
 | Toolchain and package-manager policy | `pyproject.toml`, `uv.toml`, `uv.lock`, `.python-version` |
 | Gates and the proved model | `tools/`, `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `_typos.toml`, `tests/laws.py`, `tests/conftest.py`, `verification/`, `evals/` |
 | Meaning | `specs/`, `contracts/`, `docs/adr/` |
+| Stored data and the API | `migrations/`, `contracts/api/`, `contracts/events/`, `src/ledger/core/upcast.py`, `copier.yml` |
 
 A lockfile diff that **adds** a package name is lane D too: models invent package names
 attackers can register ([security.md](security.md)).

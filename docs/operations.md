@@ -1,9 +1,11 @@
 # Operations
 
-**Status:** documented only. The template is a CLI with an in-memory store, so nothing here runs
-yet; the core's stable error codes, the `incident-rca` skill and the postmortem template are in
-place for when it becomes a service ([persistence.md](persistence.md), [release.md](release.md)).
-SLOs and alerts: [slo.md](slo.md). Postmortems: [postmortem-template.md](postmortem-template.md).
+**Status:** built: telemetry in the shell (`src/ledger/shell/telemetry.py`), the error-code
+convention with a test that keeps the table below equal to the core's codes, `replay-check` (run in
+the gate), and placeholder SLOs in `ops/slo.yaml`. **Not built:** alerts, a scheduled
+`replay-check` against a deployed store, and paging; the template deploys nowhere yet
+([release.md](release.md)). SLOs and alerts: [slo.md](slo.md). Postmortems:
+[postmortem-template.md](postmortem-template.md).
 
 ## Telemetry lives in the shell
 
@@ -18,10 +20,12 @@ The core stays pure and returns typed errors; instrumentation never enters it.
 (official: OpenTelemetry's Python docs; the project's GitHub README says logs are stable, so the
 sources disagree.)
 
-**Recommended next step:** a `telemetry.py` module in `src/ledger/shell/` with `opentelemetry-api`,
-`opentelemetry-sdk` and `opentelemetry-exporter-otlp`, initialised once from the entrypoint, a
-no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set (so the gate and tests need no collector), and an
-`.importlinter` contract forbidding `opentelemetry` in `ledger.core`. New dependencies, so lane D.
+`src/ledger/shell/telemetry.py` uses `opentelemetry-api`, `opentelemetry-sdk` and the OTLP/HTTP
+exporter. The HTTP service calls `configure` once at start-up: when `OTEL_EXPORTER_OTLP_ENDPOINT`
+is set it installs the SDK's tracer and meter providers and a JSON log handler on stdout (each line
+carries `trace_id` and `span_id`); when it is not, nothing is installed, so the gate and the tests
+need no collector. The exporters read the other standard `OTEL_*` variables themselves. The
+core-is-pure contract in `.importlinter` forbids `opentelemetry` in `ledger.core`.
 
 ## One error-code convention
 
@@ -29,28 +33,57 @@ OpenTelemetry's `error.type` is stable and asks for predictable, low-cardinality
 never set on success (official). The core's error `code`s (`account-closed`, `insufficient-funds`,
 ...) are exactly that, so they key everything:
 
-- A rejected command sets `error.type` to the core's code on its span.
-- The counter `ledger.commands` carries `command`, `outcome` (`accepted` or `rejected`) and
-  `error.type`.
-- One log line per rejection: `code`, `command`, `stream_id`, `trace_id`.
-- Next step: a test that the documented code list equals the core's error union, so a new code
-  can't ship without a row here.
+- Every command gets one `ledger.command` span; a rejected or failed command sets `error.type` to
+  its code on it, and a failed one also sets the span status to error.
+- The counter `ledger.commands` carries `command`, `outcome` (`accepted`, `rejected` or `failed`)
+  and, unless accepted, `error.type`.
+- One JSON log line per rejection or failure: `code`, `command`, `stream_id`, `trace_id`.
+- `tests/tools/test_error_codes.py` checks that the rejection table below lists exactly the codes
+  of the core's `DomainError` union, so a new code can't ship without a row here.
 
-## Invariant monitor by replay (`replay-check`, not built)
+Rejection codes, from the core (HTTP `422`; a domain rejection is a correct answer, so it counts
+as a success for the availability SLI):
+
+| Code | Meaning |
+|---|---|
+| `already-open` | the account is already open |
+| `not-open` | the account has not been opened |
+| `account-closed` | the account is closed and accepts nothing more |
+| `zero-amount` | a deposit or withdrawal of zero |
+| `insufficient-funds` | the withdrawal would take the balance below zero |
+| `balance-overflow` | the deposit would push the balance past 2^64 − 1 |
+| `non-zero-balance` | only an account with a zero balance can be closed |
+
+Failure codes, from the shell (these count against availability):
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `invalid-request` | 400 | the body or path failed the boundary's strict parsing; no command was decided |
+| `conflict` | 409 | another writer appended first; the client retries with the same command id |
+| `corrupt-history` | 500 | the stored events do not replay (`UnexpectedEvent`) |
+| `unreadable-event` | 500 | a stored event has a type or version this core has no upcaster for |
+
+## Invariant monitor by replay (`replay-check`)
 
 Datadog turns TLA+ specs into runtime monitors; one found a data bug in under 0.01% of placements
 that tests had missed, at about 2% p90 CPU (study, self-reported). The template's simpler version:
-a `replay-check` command reads stored events, folds them through `evolve` from the initial state,
-re-checks every invariant in `specs/ledger.md` and compares with any stored projection, and exits
-non-zero on disagreement.
 
-Not built in this template, because the invariant predicates live in the tests
-(`tests/core/test_properties.py`, `tests/laws.py`) and the shipped package must not import tests.
-Build it when a real store arrives: move the predicates into `ledger.core` as plain functions, have
-the tests call them, and run `replay-check` (a) in the gate on `contracts/ledger/basic.scenario`,
-(b) on a schedule against a stored-events fixture, (c) in production as a periodic job emitting
-`ledger.invariant.violations` (alert on > 0). Today the contract scenario test runs the shared
-scenario through `decide` and `evolve` on every gate run.
+```bash
+uv run python -m ledger replay-check contracts/ledger/basic.scenario contracts/events/ledger/v1
+uv run python -m ledger replay-check --database-url "$LEDGER_DATABASE_URL"
+```
+
+It reads each history (a scenario run through the shell, a corpus stream, or every stream in a
+PostgreSQL store), folds it through `evolve` from the initial state, re-checks the history
+invariants with `ledger.core.invariants` (the predicates the property tests call, not a copy:
+`replay-matches`, `conservation`, `closed-is-final`, `projection-matches-replay`), compares a
+stored account summary with a fresh fold of the events it claims to cover, prints one line per
+stream and exits 1 on any disagreement. The per-command laws in `tests/laws.py` check single
+decisions, not stored histories, so they stay in the tests.
+
+The gate runs it on the scenario and the golden corpus (`replay-check`). **Not built:** a scheduled
+run against a deployed store that emits `ledger.invariant.violations` (alert on > 0), and recording
+in the spec which invariants are monitored at runtime (an owner edit).
 
 ## What pages
 

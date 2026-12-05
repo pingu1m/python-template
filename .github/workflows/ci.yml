@@ -3,14 +3,15 @@ name: ci
 on:
   pull_request:
   merge_group:
-  push:
-    branches: [main]
+  # verify-main.yml calls this workflow on every push to main.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A push to main (through verify-main) gets a group per commit, so no merge's run is dropped.
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -83,6 +84,19 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ledger
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledger" --health-interval 2s --health-timeout 5s
+          --health-retries 30
+    env:
+      LEDGER_TEST_DATABASE_URL: postgresql://ledger:ledger@localhost:5432/ledger
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,6 +111,76 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: uv run --group mutation python -m tools.gate mutants "origin/$BASE_REF"
+
+  # The Postgres store and its migrations against a real database. Kept out of the gate so the gate
+  # stays fast; not a required check, and its result goes into the evidence bundle.
+  store-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: ledger
+          POSTGRES_PASSWORD: ledger
+          POSTGRES_DB: ledger
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ledger" --health-interval 2s --health-timeout 5s
+          --health-retries 30
+    env:
+      LEDGER_TEST_DATABASE_URL: postgresql://ledger:ledger@localhost:5432/ledger
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The full history: tidy's append-only check diffs against the merge base.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      # Each migration runs in its own transaction (docs/persistence.md#migrations).
+      - name: Lint the migrations for locking and unsafe changes (squawk)
+        run: uvx --from squawk-cli==2.74.0 squawk --assume-in-transaction migrations/*.sql
+      - run: uv sync --locked
+      - name: Every test, with the Postgres store laws, simulation and API on a real database
+        run: uv run pytest -q
+
+  # The service image: built from the pinned Dockerfile, with SLSA provenance and an SBOM, as an
+  # OCI archive artifact. Nothing is pushed to a registry.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the commit time as the build time (reproducible timestamps)
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          provenance: mode=max
+          sbom: true
+          outputs: type=oci,dest=${{ runner.temp }}/ledger-image.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/ledger-image.tar
+      - name: Sign the image archive (Sigstore-backed artifact attestation)
+        if: >-
+          !github.event.repository.private &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/ledger-image.tar
 
   # Symbolic search for counterexamples to the laws in tests/laws.py. Bug-finding, not proof, so it
   # never blocks a merge; read its log when the core changes.
@@ -153,7 +237,7 @@ jobs:
   # one bundle, so the evidence covers the Lean and mutation results and not only the gate.
   evidence:
     if: always()
-    needs: [gate, mutants, crosshair, lean]
+    needs: [gate, mutants, crosshair, lean, store-integration, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -178,9 +262,12 @@ jobs:
           MUTANTS: ${{ needs.mutants.result }}
           CROSSHAIR: ${{ needs.crosshair.result }}
           LEAN: ${{ needs.lean.result }}
+          STORE: ${{ needs.store-integration.result }}
+          PACKAGE: ${{ needs.package.result }}
         run: >-
           uv run --no-project python -m tools.gate bundle target/evidence/gate/evidence.json
           "gate=$GATE" "mutants=$MUTANTS" "crosshair=$CROSSHAIR" "lean=$LEAN"
+          "store-integration=$STORE" "package=$PACKAGE"
       # uv's CycloneDX export is a preview feature; uv.toml pins uv's minor version, so the format
       # changes only with a deliberate uv bump. The default dependency group (dev tools) is included.
       - name: Write the SBOM (CycloneDX 1.5) from the lockfile

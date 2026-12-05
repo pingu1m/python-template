@@ -1,6 +1,12 @@
 # Human-owned paths: any change here needs the owner's review, whoever (or whatever) wrote it.
 /contracts/            @pingu1m
+/contracts/api/        @pingu1m
+/contracts/events/     @pingu1m
 /specs/                @pingu1m
+# Persistence formats: the schema, the event upcaster and the template-sync config.
+/migrations/           @pingu1m
+/src/ledger/core/upcast.py @pingu1m
+/copier.yml            @pingu1m
 /pyproject.toml        @pingu1m
 /uv.lock               @pingu1m
 /uv.toml               @pingu1m

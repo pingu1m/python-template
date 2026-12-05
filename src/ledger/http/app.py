@@ -1,0 +1,207 @@
+"""The HTTP shell: one command endpoint and one read endpoint over the same `handle` as the CLI.
+
+Handlers hold no business logic: they parse the body (`ledger.http.schemas`), call the shell, and
+map each outcome to a status and the core's stable error code. Run it with
+
+    uvicorn --factory ledger.http.app:app_from_environment
+
+which uses PostgreSQL when `LEDGER_DATABASE_URL` is set (apply `migrations/` first) and an
+in-memory store otherwise, and exports telemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+"""
+
+import os
+import threading
+from collections.abc import Callable, Generator, Mapping
+from contextlib import AbstractContextManager, contextmanager
+from typing import Annotated, Final, cast, final
+
+import psycopg
+from fastapi import FastAPI, Path, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from ledger.core import (
+    Amount,
+    CloseAccount,
+    Closed,
+    Command,
+    CommandId,
+    CommandKind,
+    Deposit,
+    Open,
+    OpenAccount,
+    UnexpectedEvent,
+    Unopened,
+    Withdraw,
+    describe,
+    replay,
+)
+from ledger.http import contract
+from ledger.http.schemas import AccountStatus, AccountView, CommandRequest, CommandResult, ErrorBody
+from ledger.shell import Conflict, EventStore, InMemoryEventStore, telemetry
+from ledger.shell.pg_store import PgEventStore, StoredEventUnreadableError
+from ledger.shell.telemetry import CommandTelemetry
+
+DATABASE_URL_VARIABLE: Final = "LEDGER_DATABASE_URL"
+"""The PostgreSQL connection string; without it the service keeps events in memory."""
+
+INVALID_REQUEST: Final = "invalid-request"
+"""The code for a body or path the boundary refuses, before any command is decided."""
+
+ACCOUNT_ID: Final = r"^[A-Za-z0-9_-]{1,64}$"
+"""Account ids are stream ids: short, URL-safe, no spaces."""
+
+type StoreOpener = Callable[[str], AbstractContextManager[EventStore]]
+"""Opens one account's event store for the length of one request."""
+
+type AccountId = Annotated[str, Path(pattern=ACCOUNT_ID)]
+"""The account in the URL."""
+
+ERROR_RESPONSES: Final[dict[int | str, dict[str, object]]] = {
+    400: {"model": ErrorBody, "description": "The request is malformed: `invalid-request`."},
+    500: {"model": ErrorBody, "description": "`corrupt-history` or `unreadable-event`."},
+}
+"""Responses every endpoint can give."""
+
+
+@final
+class InMemoryStores:
+    """One in-memory store per account, one request at a time so the length check holds."""
+
+    def __init__(self) -> None:
+        self._stores: dict[str, InMemoryEventStore] = {}
+        self._lock: threading.Lock = threading.Lock()
+
+    @contextmanager
+    def __call__(self, account_id: str) -> Generator[EventStore]:
+        """Hold the lock and yield the account's store, creating it on first use."""
+        with self._lock:
+            yield self._stores.setdefault(account_id, InMemoryEventStore())
+
+
+def postgres_stores(url: str) -> StoreOpener:
+    """Open a connection per request and yield the account's `PgEventStore` on it."""
+
+    @contextmanager
+    def open_store(account_id: str) -> Generator[EventStore]:
+        with psycopg.connect(url, autocommit=True) as connection:
+            yield PgEventStore(connection, account_id)
+
+    return open_store
+
+
+def app_from_environment(environment: Mapping[str, str] | None = None) -> FastAPI:
+    """Build the service from environment variables; the entry point for uvicorn's `--factory`."""
+    variables = os.environ if environment is None else environment
+    _ = telemetry.configure(variables)
+    url = variables.get(DATABASE_URL_VARIABLE)
+    stores = postgres_stores(url) if url else InMemoryStores()
+    return create_app(stores, CommandTelemetry.from_global())
+
+
+def create_app(stores: StoreOpener, observed: CommandTelemetry) -> FastAPI:
+    """The FastAPI application over `stores`, recording every command in `observed`."""
+    app = FastAPI(
+        title="ledger",
+        version="1",
+        summary="An event-sourced example ledger.",
+    )
+    app.add_exception_handler(RequestValidationError, _invalid_request)
+    app.add_exception_handler(StoredEventUnreadableError, _unreadable_history)
+
+    @app.post(
+        "/accounts/{account_id}/commands",
+        operation_id="submitCommand",
+        summary="Submit a command to an account",
+        response_model=CommandResult,
+        responses={
+            **ERROR_RESPONSES,
+            409: {"model": ErrorBody, "description": "Another writer appended first: `conflict`."},
+            422: {"model": ErrorBody, "description": "The ledger's rules refuse the command."},
+        },
+    )
+    def submit_command(account_id: AccountId, body: CommandRequest) -> CommandResult | JSONResponse:
+        kind = command_kind(body)
+        if kind is None:
+            return _error(400, INVALID_REQUEST, f"`amount` is wrong for `{body.command}`")
+        command = Command(CommandId(body.id), kind)
+        with stores(account_id) as store:
+            result = observed.handle(store, account_id, command)
+        if isinstance(result, tuple):
+            return CommandResult(command_id=body.id, outcome=describe(result))
+        if isinstance(result, Conflict):
+            return _error(409, telemetry.CONFLICT, "another writer appended first; retry")
+        if isinstance(result, UnexpectedEvent):
+            return _error(500, telemetry.CORRUPT_HISTORY, "the stored history does not replay")
+        return _error(422, result.code, describe(result))
+
+    @app.get(
+        "/accounts/{account_id}",
+        operation_id="getAccount",
+        summary="Read an account's current state",
+        response_model=AccountView,
+        responses=ERROR_RESPONSES,
+    )
+    def get_account(account_id: AccountId) -> AccountView | JSONResponse:
+        with stores(account_id) as store:
+            history = store.load()
+        account = replay(history)
+        if isinstance(account, UnexpectedEvent):
+            return _error(500, telemetry.CORRUPT_HISTORY, "the stored history does not replay")
+        return AccountView(
+            account_id=account_id,
+            status=status_name(account.status),
+            balance=account.balance().minor_units,
+            version=len(history),
+        )
+
+    app.openapi_schema = contract.clean(app.openapi())
+    return app
+
+
+def command_kind(body: CommandRequest) -> CommandKind | None:
+    """The command `body` asks for, or None when `amount` is missing or not allowed."""
+    match body.command, body.amount:
+        case "open", None:
+            return OpenAccount()
+        case "deposit", int(amount):
+            return Deposit(Amount(amount))
+        case "withdraw", int(amount):
+            return Withdraw(Amount(amount))
+        case "close", None:
+            return CloseAccount()
+        case _:  # pragma: no mutate -- an equivalent mutant: falling off the end also returns None
+            return None
+
+
+def status_name(status: Unopened | Open | Closed) -> AccountStatus:
+    """The account status as the API spells it."""
+    match status:
+        case Unopened():
+            return "unopened"
+        case Open():
+            return "open"
+        case Closed():
+            return "closed"
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(ErrorBody(code=code, message=message).model_dump(), status_code=status)
+
+
+def _invalid_request(_: Request, error: Exception) -> JSONResponse:
+    """Answer the first problem as `where: why`.
+
+    `where` is the source and field, such as `body.amount`, without Pydantic's validator names.
+    """
+    problems = error.errors() if isinstance(error, RequestValidationError) else ()
+    if not problems:
+        return _error(400, INVALID_REQUEST, "the request is invalid")
+    first = cast("dict[str, object]", problems[0])  # pragma: no mutate -- cast is a runtime no-op
+    location = cast("tuple[object, ...]", first["loc"])  # pragma: no mutate -- as above
+    where = ".".join(str(part) for part in location[:2])
+    return _error(400, INVALID_REQUEST, f"{where}: {first['msg']}")
+
+
+def _unreadable_history(_: Request, error: Exception) -> JSONResponse:
+    return _error(500, "unreadable-event", str(error))

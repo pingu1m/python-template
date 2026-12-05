@@ -1,0 +1,22 @@
+# Copier: create a project from this template and pull later template releases into it
+# (docs/template-sync.md). Only files ending in `.jinja` are templated; every other file is copied
+# as it is, so the template stays a runnable, gated repository.
+_min_copier_version: "9.19.1"
+_templates_suffix: ".jinja"
+_answers_file: .copier-answers.yml
+# `README.md` and `.github/CODEOWNERS` have a `.jinja` twin: Copier writes the rendered twin and
+# skips the plain file. Never list them here, or the project gets neither. A test keeps each pair in
+# step (tests/tools/test_template_files.py).
+_exclude:
+  - copier.yml
+  - .git
+
+project_name:
+  type: str
+  help: The project's name, used as the README title
+  default: python-template
+
+owner:
+  type: str
+  help: The GitHub user or team that owns the project, without the leading @
+  default: pingu1m

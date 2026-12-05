@@ -8,6 +8,8 @@ The shape is the decider pattern:
 - `decide` turns the current `Account` and a `Command` into events or a `DomainError`.
 - `evolve` folds one `Event` into the `Account`; `replay` folds a whole history.
 - `project` and `catch_up` fold the same events into a read model, `AccountSummary`.
+- `encode` and `upcast` turn events into their stored form and back, for every stored version.
+- `violated_invariants` re-checks the spec's invariants on a recorded history.
 
 Replace the ledger with your own domain but keep that shape (the `decider-core` skill in
 `.claude/skills/` scaffolds it).
@@ -48,11 +50,14 @@ from ledger.core.errors import (
     ZeroAmount,
 )
 from ledger.core.event import AccountClosed, AccountOpened, Deposited, Event, Withdrew
+from ledger.core.invariants import violated_invariants
 from ledger.core.money import MAX_MINOR_UNITS, ZERO, Amount
 from ledger.core.outcome import describe
 from ledger.core.summary import AccountSummary, catch_up, project
+from ledger.core.upcast import CURRENT_VERSION, StoredEvent, UnreadableEvent, encode, upcast
 
 __all__ = [
+    "CURRENT_VERSION",
     "MAX_MINOR_UNITS",
     "ZERO",
     "Account",
@@ -80,8 +85,10 @@ __all__ = [
     "OpenAccount",
     "ReplayError",
     "Status",
+    "StoredEvent",
     "UnexpectedEvent",
     "Unopened",
+    "UnreadableEvent",
     "Withdraw",
     "Withdrew",
     "ZeroAmount",
@@ -89,8 +96,11 @@ __all__ = [
     "decide",
     "decide_status",
     "describe",
+    "encode",
     "evolve",
     "evolve_status",
     "project",
     "replay",
+    "upcast",
+    "violated_invariants",
 ]

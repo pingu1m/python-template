@@ -18,16 +18,22 @@
 - No tracked text file holds a zero-width or bidirectional control character: invisible in review,
   read by agents (the Rules File Backdoor hid instructions this way; docs/security.md).
 - `AGENTS.md` stays under `AGENTS_MAX_LINES`: a short file of rules an agent wouldn't infer.
+- Files under `APPEND_ONLY_DIRS` (the golden event corpus and the migrations) are only ever added,
+  never modified or deleted, compared with the merge base of `BASE_REF`; an `expected-state.json`
+  there may gain keys but never change or lose one.
 """
 
 import ast
 import io
+import json
+import os
 import re
 import subprocess
 import sys
 import textwrap
 import tokenize
 from pathlib import Path
+from typing import cast
 
 MAX_LINES = 800
 """The size at which a file must be split. A prompt to look, not a law: see docs/code-quality.md."""
@@ -38,7 +44,7 @@ SOURCE_DIRS = ("src", "tests", "tools")
 SUPPRESSION = re.compile(r"\bnoqa\b|pyright:\s*ignore|type:\s*ignore|pragma:\s*no\s+(mutate|cover)")
 """Comment directives that switch a check off for one line."""
 
-FILE_LEVEL_SWITCH = re.compile(r"^#\s*(ruff:\s*noqa|pyright:\s*(?!ignore\[))")
+FILE_LEVEL_SWITCH = re.compile(r"^#\s*(ruff:\s*noqa|pyright:(?!\s*ignore\[))")
 """Comment directives that weaken a checker for a whole file."""
 
 TASK_MARKER = re.compile(r"\b(TO" + r"DO|FIX" + r"ME)\b(?!\(#\d+\))")
@@ -67,6 +73,9 @@ REQUIRED_LINES = [
     (".importlinter", "pydantic", "boundary parsing stays at the edge"),
     (".importlinter", "importlib", "the core must not load modules by name"),
     (".importlinter", "builtins", "the core must not call `__import__`"),
+    (".importlinter", "opentelemetry", "telemetry stays in the shell"),
+    (".importlinter", "psycopg", "the database stays in the shell"),
+    (".importlinter", "fastapi", "HTTP stays in the shell"),
     ("pyrightconfig.json", '"typeCheckingMode": "recommended",', "every rule, failing on warnings"),
     ("pyrightconfig.json", '"reportAny": "error",', "no Any expressions"),
     ("pyrightconfig.json", '"reportExplicitAny": "error",', "no Any annotations"),
@@ -124,6 +133,16 @@ GENERATED_DIRECTORIES = frozenset({"target", ".lake", ".venv", "mutants"})
 """Build-output directories that docs may name but a fresh checkout lacks."""
 
 
+APPEND_ONLY_DIRS = ("contracts/events", "migrations")
+"""Old events every version must read, and migrations already applied somewhere: add, never edit."""
+
+GROWING_FILE = "expected-state.json"
+"""The one file name in an append-only directory that grows: a new corpus file adds its key."""
+
+BASE_REF = "origin/main"
+"""What the append-only check compares against; CI checks out full history, so it exists there."""
+
+
 def check(root: Path) -> list[str]:
     """Return every violation found, one line each."""
     problems: list[str] = []
@@ -141,7 +160,68 @@ def check(root: Path) -> list[str]:
     agents = root / "AGENTS.md"
     if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
         problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
-    return problems + check_doc_paths(root) + check_hidden_characters(root)
+    problems += check_doc_paths(root) + check_hidden_characters(root)
+    return problems + check_append_only(root)
+
+
+def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:
+    """Return a problem for each file under `APPEND_ONLY_DIRS` changed or deleted since the base.
+
+    A folder that is not a git checkout has no history to compare and is skipped. A checkout
+    without the base is skipped outside CI and fails in CI, where full history is fetched.
+    """
+    if not (root / ".git").exists():
+        return []
+    base = _git_output(root, "merge-base", base_ref, "HEAD")
+    if base is None:
+        return [f"append-only: no merge base with `{base_ref}`"] if os.environ.get("CI") else []
+    changed = _git_output(
+        root,
+        "diff",
+        "--name-status",
+        "--no-renames",
+        "--diff-filter=MD",
+        base,
+        "--",
+        *APPEND_ONLY_DIRS,
+    )
+    problems: list[str] = []
+    for line in (changed or "").splitlines():
+        status, _, path = line.partition("\t")
+        if status == "M" and Path(path).name == GROWING_FILE:
+            problems += _growing_file_problems(root, base, path)
+        else:
+            problems.append(f"{path}: append-only; add a new file instead of changing this one")
+    return problems
+
+
+def _growing_file_problems(root: Path, base: str, path: str) -> list[str]:
+    """An `expected-state.json` may gain keys; every key it had must keep its exact value."""
+    before = _json_object(_git_output(root, "show", f"{base}:{path}") or "{}")
+    after = _json_object((root / path).read_text())
+    return [
+        f"{path}: `{key}` changed or was removed; this file only gains keys"
+        for key, value in before.items()
+        if after.get(key) != value
+    ]
+
+
+def _json_object(text: str) -> dict[str, object]:
+    """A JSON object; anything else reads as empty, so a broken file fails the corpus test."""
+    try:
+        loaded = cast("object", json.loads(text))
+    except json.JSONDecodeError:
+        return {}
+    return cast("dict[str, object]", loaded) if isinstance(loaded, dict) else {}
+
+
+def _git_output(root: Path, *args: str) -> str | None:
+    """Git's trimmed stdout, or None when git is missing or the command fails."""
+    try:
+        done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
 
 
 def check_hidden_characters(root: Path) -> list[str]:

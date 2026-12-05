@@ -3,12 +3,8 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ledger.core import (
-    AccountSummary,
-    Closed,
-    Command,
-    catch_up,
-)
+from ledger.core import AccountSummary, Command, catch_up
+from ledger.core.invariants import summary_matches_account
 from tests.strategies import histories, run
 
 
@@ -16,9 +12,7 @@ from tests.strategies import histories, run
 def test_the_summary_matches_the_replayed_account(commands: list[Command]) -> None:
     account, log = run(commands)
     summary = catch_up(AccountSummary(), tuple(log))
-    assert summary.position == len(log)
-    assert summary.deposited - summary.withdrawn == account.balance().minor_units
-    assert summary.closed == isinstance(account.status, Closed)
+    assert summary_matches_account(summary, account, log)
 
 
 @given(histories(), st.data())

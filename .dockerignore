@@ -1,0 +1,10 @@
+.git
+.venv
+target
+mutants
+**/__pycache__
+.hypothesis
+.pytest_cache
+.ruff_cache
+.import_linter_cache
+verification/lean-model/.lake
