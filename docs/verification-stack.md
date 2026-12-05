@@ -39,7 +39,7 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 | Every edit (Claude Code hook) | `ruff format`, `ruff check` | well under a second |
 | Agent tries to stop (hook) | Ruff, basedpyright, all tests, Import Linter, tidy, spec-evidence | about 4 s |
 | End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | about 5 s |
-| Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `lean` (model, proofs, axioms, differential test), `mutants` (PRs, changed files), `crosshair` (non-blocking), then `evidence` (bundles every job's result) | under a minute each |
+| Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `lean` (model, proofs, witnesses, axioms, spec mutants, scenarios and differential test against the model), `mutants` (PRs, changed files), `crosshair` (non-blocking), then `evidence` (bundles every job's result) | under a minute each |
 | Merge | CODEOWNERS review on protected paths; required checks; merge queue | human |
 | After merge (build it, see [trusted-merge.md](trusted-merge.md)) | random audits, deep verification queue, runtime monitors | async |
 
@@ -60,7 +60,11 @@ of change needs.
 | Advisory | AI review comments | A second opinion; never a certificate |
 
 Report every symbolic or proof outcome as one of `proved`, `bounded-only`, `searched-clean`,
-`counterexample`, `timeout`, `unsupported` or `skipped`. A timeout is not a pass.
+`counterexample`, `timeout`, `unsupported` or `skipped`. A timeout is not a pass. Report every
+proof result as "proved X about Y, trusting Z": for example, "proved `deposit_conserves` about the
+Lean model, trusting Lean's kernel and the theorem statement", never "the ledger is proved". The
+trusted base of each Lean check is in
+[`verification/TRUSTED-BASE.md`](../verification/TRUSTED-BASE.md).
 
 ## The evidence file
 

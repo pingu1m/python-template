@@ -41,9 +41,14 @@ Either way, claim "a verified core inside a tested service", never "a verified P
 - **Proved** (by Lean's kernel, only standard axioms): six laws about the *model*:
   `withdraw_conserves`, `deposit_conserves`, `accepted_events_apply`, `balance_stays_in_range`,
   `closed_is_final`, `applied_command_is_no_op`.
+- **Checked about the theorems**: each theorem with hypotheses has a concrete input that satisfies
+  them (`LedgerModel/Witnesses.lean`), and four deliberately wrong models each break at least one
+  theorem (`verification/spec-mutants.sh`).
 - **Tested, not proved**: the Python core gives the model's outcome on 60,000 generated commands
   (2,000 fresh accounts × 30), the same inputs and seed the Rust template uses, and the model passes
   every `contracts/ledger/*.scenario` line.
+- **Trusted**: each check's trusted base and blind spots are in
+  [`verification/TRUSTED-BASE.md`](../verification/TRUSTED-BASE.md).
 - **Not covered**: inputs the generator never produces (amounts above `MAX_MINOR_UNITS` and
   malformed input never reach the oracle; `tests/test_cli.py` covers that boundary), the shell, the
   store and concurrency (the simulation covers those). The blind spot is real: Cedar's
@@ -74,6 +79,51 @@ strengthen a precondition, add an axiom, a `sorry` or a trusted function, or swi
 `verification/` and `tests/laws.py` are owner-reviewed (CODEOWNERS) and ask before an edit
 (`.claude/settings.json`); the `lean` job rejects `sorry` and non-standard axioms.
 
+## Proving the right thing
+
+A proof says "no violation of this statement, under this model of the world", never "no bugs". If
+the statement or the model is wrong, the proof is still green and worth nothing. Humans own what is
+proved (theorem statements, `expected` in `tests/laws.py`, the model, the scenario files); machines
+check the proof text; every proof says what it trusts. Sources: Fabio Akita's review of the limits
+of formal proofs, and Anthropic's report on proving large binaries with LLMs
+([sources](sources.md#specifications-and-proofs)).
+
+**Should this be proved?** Prove a rule only when every answer is yes:
+
+- The spec is objective: a table, an RFC, a law, not a product opinion.
+- It changes slowly: years, not the next quarter.
+- An error is costly: money, security, data loss.
+- The core is small and isolated: pure, no I/O, a few hundred lines.
+
+If any answer is no, use tests, observability, feature flags and fast rollback instead. The
+article's good fits are kernels, compilers, crypto, decoders, parsers and money contracts; a
+business rule that changes in three months is not one.
+
+**Design for verifiability.** Code is provable when it is shaped for it. The useful pattern is a
+guard and a proposer: an unproven stage proposes a value, and a small proven guard clips it, so the
+law holds even when the proposal is garbage. Proofs are large: about 23 lines of proof per line of
+C for seL4 and about 33 for Anthropic's binaries (the article's figures, not re-checked), so keep
+the proven part small. The ledger is already that shape: `decide` is the guard, and the shell only
+proposes commands.
+
+**Proof maintenance.** A broken test says behavior changed; a broken proof says the argument's
+structure changed, which costs far more to repair. A proof that breaks on most business-rule
+changes is in the wrong place: move that rule to tests and record the move in an ADR. Proof repair
+is budgeted like any other work; a proof nobody can afford to repair is removed through an ADR,
+never left disabled.
+
+**Reward hacking.** An agent told to make a proof close can rewrite the program into one that
+satisfies the proof trivially. An agent never changes shipped code, a reference rule or an
+assumption only to make a proof or check pass. When core code and proofs change in one PR, the PR
+says which inputs now behave differently, and the contract scenarios and the golden corpus pass
+unchanged. Two checks test the theorems themselves: witnesses (`LedgerModel/Witnesses.lean`) show
+no theorem is vacuous, and spec mutation (`verification/spec-mutants.sh`) shows a wrong model
+breaks one.
+
+**What proofs cannot stop.** Most harmful incidents are not proof-shaped: stolen or mishandled
+credentials, an upstream fix that sits unreleased for months, a patch applied to the wrong entry
+point. [security.md](security.md) and [upgrade-cadence.md](upgrade-cadence.md) handle those.
+
 ## Choose by risk
 
 | Tier | Obligations | Tools | Human authority |
@@ -95,6 +145,8 @@ Each of these runs in CI on the example ledger. Copy the pattern for your own do
 | The simulation's own check | `test_the_simulation_catches_a_store_without_the_length_check` | `gate` | The simulation fails against a store without optimistic concurrency, so a green run means something |
 | Mutation testing | `uv run --group mutation python -m tools.gate mutants <base>` (mutmut on changed modules) | `mutants` (PRs) | The tests notice deliberate breakage in the changed files |
 | Lean reference model | `verification/lean-model/` (model, 6 theorems, compiled oracle; copied from the Rust template) | `lean` | The spec's laws, kernel-checked, with only standard axioms (`check-axioms.sh`) |
+| Theorem witnesses | `verification/lean-model/LedgerModel/Witnesses.lean` | `lean` | Every theorem's hypotheses hold for at least one concrete input, so none is vacuous |
+| Spec mutation | `verification/spec-mutants.sh`: four wrong models (withdraw past the balance, close with money left, deposit one too many, deposit after close) | `lean` | Each wrong model breaks at least one theorem; the script lists the two mutants no theorem catches |
 | Differential test against Lean | `tests/core/test_lean_oracle.py`: `test_python_core_agrees_with_the_lean_model` (60,000 commands) and `test_the_lean_model_passes_every_ledger_scenario` | `lean` | The Python core agrees with the proved model on every sample (Cedar pattern; evidence, not proof) |
 | The differential test's own check | `test_the_differential_test_catches_a_core_that_refuses_a_full_withdrawal` | `lean` | A core with the edge-value bug the history properties miss disagrees with the model |
 | Strict boundary | `tests/test_cli.py`: 15 rejection cases (coerced strings, floats, bools, null, NaN, Infinity, negatives, `2^64`, unknown fields and commands) | `gate` | Untrusted input that Pydantic's default mode would coerce never reaches the core |
@@ -104,6 +156,7 @@ Local commands:
 ```bash
 uv run pytest tests/shell/test_simulation.py
 cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean && cd ../..
+verification/spec-mutants.sh                      # about 20 s
 uv run pytest tests/core/test_lean_oracle.py -v   # skips when the oracle is not built
 uv run --group symbolic crosshair check --analysis_kind=asserts --report_all tests/laws.py
 uv run --group mutation python -m tools.gate mutants main     # changed since main

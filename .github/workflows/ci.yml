@@ -200,9 +200,10 @@ jobs:
       - name: Search the laws for counterexamples (30 s per law)
         run: uv run --group symbolic crosshair check --analysis_kind=asserts --per_condition_timeout=30 --report_all tests/laws.py
 
-  # The Lean reference model (copied from the Rust template): build it, reject any `sorry` or
-  # non-standard axiom, then check the Python core agrees with the compiled model on 60,000
-  # generated commands. A pass ties Python to the proved model by testing, not by proof.
+  # The Lean reference model (copied from the Rust template): build it with its witnesses, reject
+  # any `sorry` or non-standard axiom, check every spec mutant breaks a theorem, then check the
+  # Python core and the scenario files agree with the compiled model. A pass ties Python to the
+  # proved model by testing, not by proof.
   lean:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -216,7 +217,7 @@ jobs:
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Build the model, proofs and oracle
+      - name: Build the model, proofs, witnesses and oracle
         working-directory: verification/lean-model
         run: |
           set -o pipefail
@@ -225,6 +226,8 @@ jobs:
       - name: Check the proofs use only standard axioms
         working-directory: verification/lean-model
         run: ../check-axioms.sh AxiomCheck.lean
+      - name: Spec mutation, every deliberately wrong model breaks a theorem
+        run: verification/spec-mutants.sh
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}

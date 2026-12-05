@@ -36,6 +36,7 @@ from ledger.core import (
     describe,
     evolve,
 )
+from ledger.shell.recorded import parse_scenario
 
 ROOT = Path(__file__).parents[2]
 """The repository root."""
@@ -227,27 +228,13 @@ def test_the_differential_test_catches_a_core_that_refuses_a_full_withdrawal(
     assert first_disagreement(sequences, python, lean) is not None
 
 
-def _scenario_lines(path: Path) -> Iterator[tuple[str, str]]:
-    for raw in path.read_text().splitlines():
-        line = raw.strip()
-        if line and not line.startswith("#"):
-            command, expected = line.split("=>")
-            yield command.strip(), expected.strip()
-
-
 SCENARIOS = sorted((ROOT / "contracts" / "ledger").glob("*.scenario"))
 """The human-owned acceptance scenarios, which the proved model must pass too."""
 
 
 @pytest.mark.parametrize("path", SCENARIOS, ids=[path.name for path in SCENARIOS])
 def test_the_lean_model_passes_every_ledger_scenario(oracle: Path, path: Path) -> None:
-    pairs = list(_scenario_lines(path))
-    finished = subprocess.run(  # noqa: S603 -- runs the oracle this repository builds, on a contract file
-        [oracle],
-        input="".join(f"{command}\n" for command, _ in pairs),
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=ORACLE_TIMEOUT_SECONDS,
-    )
-    assert finished.stdout.splitlines() == [expected for _, expected in pairs]
+    steps = parse_scenario(path.read_text())
+    assert not isinstance(steps, str), f"{path.name}: {steps}"
+    lean = run_oracle(oracle, [[step.command for step in steps]])
+    assert lean == [step.expected for step in steps]
