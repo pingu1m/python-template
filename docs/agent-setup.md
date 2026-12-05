@@ -1,7 +1,8 @@
 # Agent setup
 
-**Status:** `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json` (permissions and hooks) and the
-`decider-core` skill are in the template. The skills, MCP servers and parallel-agent setup below
+**Status:** `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json` (permissions and hooks), the
+`decider-core`, `incident-rca`, `spec-interview`, `spec-review` and `write-plan` skills and the
+tier implementer subagents are in the template. The skills, MCP servers and parallel-agent setup below
 are installed per machine.
 
 ## Instructions
@@ -25,7 +26,7 @@ more than 70 platforms support it (official, vendor-reported).
 | Pin each skill (in the repository, or vendored at a recorded commit) and eval it before trusting it: a few real tasks with and without it, graded by a separate grader | Skill testing is immature; an agent that runs and grades a skill can quietly patch it (study: AEVAL preprint) |
 | Don't bulk-install public skills | 92 of 98 public software-engineering skills had no significant effect, single skills ranged from +17.7 to −17.0 points (study: SWE-Skills-Bench); agent-written skills did worse than none (study: SkillsBench) |
 
-This repository fits the policy: one in-house skill, `decider-core` (`.claude/skills/`), versioned
+This repository fits the policy: five skills in `.claude/skills/`. `decider-core`, versioned
 with the code, named in `AGENTS.md` where it applies ("Adding business logic? Load the
 `decider-core` skill"), for a long, occasional procedure: spec rows first, then types,
 `decide`/`evolve`, properties, laws and scenarios. Its eval is a fixed set of three tasks with an
@@ -34,6 +35,16 @@ and the grader, and you run the agent by hand with and without the skill
 ([evals/README.md](../evals/README.md)). Candidates shared with the
 Rust and TypeScript templates (`spec-package`, `property-tests`, `mutation-on-diff`,
 `boundary-contracts`, `evidence-bundle`) should each be added only with an eval that shows a gain.
+
+The other skills are named in `AGENTS.md` with their triggers too. `incident-rca` ("investigating
+an alert or incident") has no eval yet, because there are no incidents to replay.
+`spec-interview` ("turn an issue into a draft spec", adapted from an MIT skill with its upstream
+commit recorded in the file) asks at most five questions on the issue and ends in a
+`Status: draft` spec PR; `spec-review` ("review a spec PR") posts at most 10 correctness findings
+as one comment, never a failing check; `write-plan` ("write the plan for this issue") writes
+`plans/<issue>-<slug>.md` for the implementing tier. None of these has an eval yet; treat their
+output as a draft. `.claude/agents/implement-cheap.md` (Haiku) and `implement-mid.md` (Sonnet)
+implement a plan of their tier ([agent-cost.md](agent-cost.md#model-routing-default)).
 
 Treat third-party skills as code that runs with your permissions: read them before installing,
 record the upstream commit, and update by diffing.

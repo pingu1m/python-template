@@ -29,7 +29,7 @@ It is a small, working project (an event-sourced bank-account example) that alre
   [docs/adr/0002-formal-model-opt-in.md](docs/adr/0002-formal-model-opt-in.md)).
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
   (`recommended`, no `Any`), pytest, Import Linter, typos, tidy (including invisible characters),
-  spec-evidence, zizmor on the workflows, the licence allow-list and pip-audit: about 9 s on an
+  spec-evidence, spec-ears, zizmor on the workflows, the licence allow-list and pip-audit: about 9 s on an
   Apple M4 Pro Mac mini with warm caches, 12 to 14 s on a first run (pip-audit's network call
   included). CI adds a gitleaks secret scan.
 - **Evidence files:** `uv run python -m tools.gate evidence` writes
@@ -101,6 +101,7 @@ uv run python -m tools.gate ci                     # every gate; stop at the fir
 uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
 uv run python -m tools.gate tidy                   # file size, suppressions, comments, guard config
 uv run python -m tools.gate spec-evidence          # every invariant names evidence that exists
+uv run python -m tools.gate spec-ears              # every requirement row is one EARS sentence
 uv run --group mutation python -m tools.gate mutants origin/main   # mutation-test what changed
 uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py
 printf '{"id": 1, "command": "open"}\n{"id": 2, "command": "deposit", "amount": 100}\n' | uv run ledger

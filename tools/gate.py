@@ -3,10 +3,12 @@
     uv run python -m tools.gate ci             every gate, stop at the first failure
     uv run python -m tools.gate evidence       every gate, write target/evidence/evidence.json
     uv run python -m tools.gate tidy           file size, suppressions, comments, guard config,
-                                               doc paths, invisible characters
+                                               doc paths, invisible characters, cheap-tier plans
     uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
                                                (missing evidence of a draft spec or a `pending:`
                                                row is pending)
+    uv run python -m tools.gate spec-ears      every requirement row in specs/ is one EARS sentence;
+                                               open questions are few, and none once approved
     uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE,
                                                uncommitted changes included
     uv run python -m tools.gate bundle FILE JOB=RESULT...
@@ -25,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from tools import evidence, spec_evidence, tidy
+from tools import evidence, spec_ears, spec_evidence, tidy
 
 ROOT = Path(__file__).resolve().parent.parent
 """The repository root."""
@@ -161,6 +163,7 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("typos", ["typos"]),
     ("tidy", tidy.check),
     ("spec-evidence", check_specs),
+    ("spec-ears", spec_ears.check),
     (
         "openapi",
         ["python", "-m", "ledger.http.openapi", "--check", "contracts/api/ledger.openapi.json"],
@@ -171,6 +174,13 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("audit", audit),
 ]
 """Every gate, in the order CI runs them: cheap and local first, the network-bound audit last."""
+
+SINGLE_CHECKS: dict[str, Callable[[Path], list[str]]] = {
+    "tidy": tidy.check,
+    "spec-evidence": check_specs,
+    "spec-ears": spec_ears.check,
+}
+"""The structural checks the gate also runs one at a time."""
 
 USAGE = (__doc__ or "").split("\n\n")[1]
 """The command list from this module's docstring."""
@@ -284,8 +294,8 @@ def main(argv: list[str]) -> int:
             say(f"evidence: wrote {path.relative_to(ROOT)}")
         failed = [result.name for result in results if not result.passed]
         problems = [f"failed gates: {', '.join(failed)}"] if failed else []
-    elif command in {"tidy", "spec-evidence"}:
-        problems = tidy.check(ROOT) if command == "tidy" else check_specs(ROOT)
+    elif command in SINGLE_CHECKS:
+        problems = SINGLE_CHECKS[command](ROOT)
     elif command == "mutants" and argv[1:]:
         problems = mutants(argv[1])
     elif command == "bundle" and argv[1:]:

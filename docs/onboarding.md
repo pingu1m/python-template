@@ -25,13 +25,14 @@ uv run python -m tools.gate ci         # every gate: about 9 s warm, up to 14 s 
 ## 2. Run the gate
 
 `uv run python -m tools.gate ci` runs Ruff, basedpyright, pytest, Import Linter, typos, tidy,
-spec-evidence, zizmor (workflows), the licence allow-list and pip-audit, and stops at the first
+spec-evidence, spec-ears, zizmor (workflows), the licence allow-list and pip-audit, and stops at the first
 failure. CI runs the same list (`GATES` in `tools/gate.py`) plus gitleaks and the `mutants` and
 `crosshair` jobs (and `lean` where the project has the Lean model). The single checks:
 
 ```bash
 uv run python -m tools.gate tidy            # size, comments, guard config, doc paths, invisible characters
 uv run python -m tools.gate spec-evidence   # every invariant names evidence that exists
+uv run python -m tools.gate spec-ears       # every requirement row is one EARS sentence
 uv run --group mutation python -m tools.gate mutants origin/main
 ```
 

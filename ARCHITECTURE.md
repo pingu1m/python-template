@@ -9,7 +9,7 @@
 | `src/ledger/cli.py` | 3 | A thin entrypoint (`ledger`) that parses JSON lines strictly and calls the shell. | — |
 | `src/ledger/http` | 3 | The FastAPI service: one command endpoint, one read endpoint, errors as stable codes; `openapi.py` writes and checks `contracts/api/ledger.openapi.json`. | — |
 | `src/ledger/replay_check.py` | 3 | `python -m ledger replay-check`: replays scenario files, the event corpus or a database through the core's invariant predicates. | — |
-| `tools/` | — | The project's tooling: the gate, tidy, spec-evidence, evidence, the skill-eval grader. | Anything outside the standard library |
+| `tools/` | — | The project's tooling: the gate, tidy with its plan-tier check, spec-evidence, spec-ears, evidence, the skill-eval grader. | Anything outside the standard library |
 | `evals/` | — | Fixed task sets for the in-house skills, graded offline by `tools/skill_eval.py`. | — |
 
 Layers and core purity are enforced by Import Linter from `.importlinter`; `tools/tidy.py` keeps
