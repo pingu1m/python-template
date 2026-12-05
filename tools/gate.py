@@ -5,7 +5,9 @@
     uv run python -m tools.gate tidy           file size, suppressions, comments, guard config,
                                                doc paths, invisible characters
     uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
-    uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE
+                                               (a draft spec's missing evidence is pending)
+    uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE,
+                                               uncommitted changes included
     uv run python -m tools.gate bundle FILE JOB=RESULT...
                                                CI's last job: bundle the gate evidence FILE with
                                                every job's result into target/evidence/bundle.json
@@ -95,6 +97,14 @@ def licences(root: Path) -> list[str]:
     return run_program([*command, "--ignore-packages", *LICENCE_EXCEPTIONS], root)
 
 
+def check_specs(root: Path) -> list[str]:
+    """Run spec-evidence; print what draft specs still wait for, return the failures."""
+    found = spec_evidence.review(root)
+    for line in found.pending:
+        say(f"pending (draft spec): {line}")
+    return found.problems
+
+
 REPLAY_CHECKED = ("contracts/ledger/basic.scenario", "contracts/events/ledger/v1")
 """The histories `replay-check` re-checks in the gate: the scenario and the golden corpus."""
 
@@ -106,7 +116,7 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("imports", ["lint-imports", "--no-logo"]),
     ("typos", ["typos"]),
     ("tidy", tidy.check),
-    ("spec-evidence", spec_evidence.check),
+    ("spec-evidence", check_specs),
     (
         "openapi",
         ["python", "-m", "ledger.http.openapi", "--check", "contracts/api/ledger.openapi.json"],
@@ -146,17 +156,31 @@ def run_all(*, stop_at_first_failure: bool) -> list[GateResult]:
     return results
 
 
+def changed_sources(base: str, root: Path = ROOT) -> list[Path]:
+    """The Python files under src/ that differ from the merge base with `base`.
+
+    The working tree counts, committed or not, and so do new untracked files, so a local run
+    before committing tests the change. A file only moved, with its content unchanged, does not
+    count: renaming a package must not re-test every module it already tested.
+    """
+    merge_base = _git(root, "merge-base", base, "HEAD").strip()
+    diff = _git(root, "diff", "--name-status", "-M", merge_base, "--", "src/")
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "src/")
+    paths = [line.split("\t")[-1] for line in diff.splitlines() if not line.startswith("R100")]
+    paths += untracked.splitlines()
+    return [Path(path) for path in paths if path.endswith(".py") and (root / path).exists()]
+
+
+def _git(root: Path, *args: str) -> str:
+    """Git's stdout; a failing git command stops the run with git's own message."""
+    return subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, check=True
+    ).stdout
+
+
 def mutants(base: str) -> list[str]:
     """Mutation-test the modules under src/ that changed since `base`; report survivors."""
-    diff = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...HEAD", "--", "src/"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    changed = [Path(line) for line in diff.stdout.splitlines() if line.endswith(".py")]
-    patterns = [module_pattern(path) for path in changed if (ROOT / path).exists()]
+    patterns = [module_pattern(path) for path in changed_sources(base)]
     if not patterns:
         say("mutants: no source file changed")
         return []
@@ -210,7 +234,7 @@ def main(argv: list[str]) -> int:
         failed = [result.name for result in results if not result.passed]
         problems = [f"failed gates: {', '.join(failed)}"] if failed else []
     elif command in {"tidy", "spec-evidence"}:
-        problems = tidy.check(ROOT) if command == "tidy" else spec_evidence.check(ROOT)
+        problems = tidy.check(ROOT) if command == "tidy" else check_specs(ROOT)
     elif command == "mutants" and argv[1:]:
         problems = mutants(argv[1])
     elif command == "bundle" and argv[1:]:

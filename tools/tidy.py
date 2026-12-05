@@ -18,9 +18,12 @@
 - No tracked text file holds a zero-width or bidirectional control character: invisible in review,
   read by agents (the Rules File Backdoor hid instructions this way; docs/security.md).
 - `AGENTS.md` stays under `AGENTS_MAX_LINES`: a short file of rules an agent wouldn't infer.
-- Files under `APPEND_ONLY_DIRS` (the golden event corpus and the migrations) are only ever added,
-  never modified or deleted, compared with the merge base of `BASE_REF`; an `expected-state.json`
-  there may gain keys but never change or lose one.
+- The golden event corpus (the JSON files under `contracts/events/`) and the migrations are only
+  ever added, never modified or deleted, compared with the merge base of `BASE_REF`; an
+  `expected-state.json` there may gain keys but never change or lose one. A README there is prose
+  and stays editable. A new project replaces the template's example corpus and migration once:
+  the owner lists those paths in `BOOTSTRAP_ALLOWANCE`, which lets them be deleted (never edited)
+  and fails as soon as a listed path exists again (docs/repository-setup.md#starting-a-new-project).
 """
 
 import ast
@@ -136,6 +139,15 @@ GENERATED_DIRECTORIES = frozenset({"target", ".lake", ".venv", "mutants"})
 APPEND_ONLY_DIRS = ("contracts/events", "migrations")
 """Old events every version must read, and migrations already applied somewhere: add, never edit."""
 
+CORPUS_DIR = "contracts/events/"
+"""In the corpus only the event files are append-only; its README is prose."""
+
+CORPUS_SUFFIX = ".json"
+"""The event and expected-state files of the golden corpus."""
+
+BOOTSTRAP_ALLOWANCE = ".github/append-only-bootstrap.txt"
+"""The owner's one-time list of template example paths a new project may delete, one per line."""
+
 GROWING_FILE = "expected-state.json"
 """The one file name in an append-only directory that grows: a new corpus file adds its key."""
 
@@ -185,14 +197,44 @@ def check_append_only(root: Path, base_ref: str = BASE_REF) -> list[str]:
         "--",
         *APPEND_ONLY_DIRS,
     )
-    problems: list[str] = []
+    allowed = bootstrap_allowance(root)
+    problems = [
+        f"{BOOTSTRAP_ALLOWANCE}: `{entry}` exists; it covers deleted paths only, drop the line"
+        for entry in allowed
+        if _holds_a_file(root / entry)
+    ]
     for line in (changed or "").splitlines():
         status, _, path = line.partition("\t")
+        if not is_append_only(path):
+            continue
         if status == "M" and Path(path).name == GROWING_FILE:
             problems += _growing_file_problems(root, base, path)
-        else:
+        elif not (status == "D" and _allowed(path, allowed)):
             problems.append(f"{path}: append-only; add a new file instead of changing this one")
     return problems
+
+
+def is_append_only(path: str) -> bool:
+    """Whether a file under `APPEND_ONLY_DIRS` is data that must never change: not a README."""
+    return not path.startswith(CORPUS_DIR) or path.endswith(CORPUS_SUFFIX)
+
+
+def bootstrap_allowance(root: Path) -> list[str]:
+    """The paths the owner allows a new project to delete once; a trailing `/` covers a folder."""
+    path = root / BOOTSTRAP_ALLOWANCE
+    lines = path.read_text().splitlines() if path.exists() else []
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def _holds_a_file(path: Path) -> bool:
+    """Whether `path` is a file, or a folder with a file in it (git keeps no empty folders)."""
+    return path.is_file() or any(found.is_file() for found in path.glob("**/*"))
+
+
+def _allowed(path: str, allowed: list[str]) -> bool:
+    return any(
+        path == entry or (entry.endswith("/") and path.startswith(entry)) for entry in allowed
+    )
 
 
 def _growing_file_problems(root: Path, base: str, path: str) -> list[str]:

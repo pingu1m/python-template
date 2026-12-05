@@ -117,7 +117,7 @@ def checkpoint(connection: Connection) -> tuple[object, ...] | None:
         SELECT last_position, last_transaction_id::text = (
             SELECT transaction_id::text FROM events ORDER BY global_position DESC LIMIT 1
         )
-        FROM projection_checkpoints
+        FROM projection_checkpoints WHERE name = 'account_summaries'
     """).fetchone()
 
 

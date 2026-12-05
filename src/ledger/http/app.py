@@ -10,6 +10,7 @@ in-memory store otherwise, and exports telemetry only when `OTEL_EXPORTER_OTLP_E
 """
 
 import os
+import re
 import threading
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
@@ -50,6 +51,9 @@ INVALID_REQUEST: Final = "invalid-request"
 
 ACCOUNT_ID: Final = r"^[A-Za-z0-9_-]{1,64}$"
 """Account ids are stream ids: short, URL-safe, no spaces."""
+
+SCHEMA_LABEL: Final = re.compile(r"\[|^(constrained-)?(int|float|str|bool|bytes|none|list|dict)$")
+"""A location part naming a Pydantic schema rather than a field or a union tag."""
 
 type StoreOpener = Callable[[str], AbstractContextManager[EventStore]]
 """Opens one account's event store for the length of one request."""
@@ -192,14 +196,16 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 def _invalid_request(_: Request, error: Exception) -> JSONResponse:
     """Answer the first problem as `where: why`.
 
-    `where` is the source and field, such as `body.amount`, without Pydantic's validator names.
+    `where` is the source and the path to the field, such as `body.amount`, or `body.hold.fee`
+    for a field inside the `hold` variant of a discriminated-union body. Pydantic's own schema
+    labels in the location (`constrained-int`, `function-after[...]`) are left out.
     """
     problems = error.errors() if isinstance(error, RequestValidationError) else ()
     if not problems:
         return _error(400, INVALID_REQUEST, "the request is invalid")
     first = cast("dict[str, object]", problems[0])  # pragma: no mutate -- cast is a runtime no-op
     location = cast("tuple[object, ...]", first["loc"])  # pragma: no mutate -- as above
-    where = ".".join(str(part) for part in location[:2])
+    where = ".".join(str(part) for part in location if not SCHEMA_LABEL.search(str(part)))
     return _error(400, INVALID_REQUEST, f"{where}: {first['msg']}")
 
 
