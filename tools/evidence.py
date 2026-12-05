@@ -1,15 +1,20 @@
-"""Write `target/evidence/evidence.json`: the gate results bound to the exact commit.
+"""Write the evidence files: what was checked, bound to the exact commit.
 
-The record names the commit and tree, the Python and uv versions, the lockfile and the git ids of
-the human-owned policy files. CI uploads it and, on public repositories, signs it with an artifact
-attestation; a merge controller checks it instead of trusting a green badge. The format is the
+`target/evidence/evidence.json` holds the gate results, the commit and tree, the Python and uv
+versions, the lockfile and the git ids of the human-owned policy files. The format is the
 `python-pr-evidence/v1-lite` subset of the schema in docs/trusted-merge.md.
+
+`target/evidence/bundle.json` is written by CI's last job: the gate's evidence file plus the result
+of every other CI job for the same commit. CI uploads both and, on public repositories, signs them
+with artifact attestations; a merge controller checks them instead of trusting a green badge.
 """
 
+import hashlib
 import json
 import platform
 import subprocess
 from pathlib import Path
+from typing import cast
 
 SCHEMA = "python-pr-evidence/v1-lite"
 """The evidence format; the Rust template writes `rust-pr-evidence/v1-lite` with the same fields."""
@@ -25,10 +30,28 @@ POLICY_PATHS = [
     "tools",
     "tests/laws.py",
     "verification",
+    "evals",
+    "tests/conftest.py",
     ".claude",
     ".github",
+    "_typos.toml",
+    ".python-version",
+    "AGENTS.md",
+    "CLAUDE.md",
 ]
 """Human-owned paths whose exact content the evidence records."""
+
+BUNDLE_SCHEMA = "python-pr-evidence-bundle/v1-lite"
+"""The format of the bundle CI's last job writes from every job's result."""
+
+REQUIRED_JOBS = frozenset({"gate", "lean"})
+"""Jobs that must succeed on every event for the bundle to pass (the required checks)."""
+
+ADVISORY_JOBS = frozenset({"crosshair"})
+"""Jobs recorded in the bundle that never fail it: symbolic search is bug-finding, not a gate."""
+
+PASSING_RESULTS = frozenset({"success", "skipped"})
+"""GitHub job results that don't fail the bundle; `mutants` is skipped outside pull requests."""
 
 
 def write(root: Path, results: list[tuple[str, bool, float]]) -> Path:
@@ -57,6 +80,61 @@ def write(root: Path, results: list[tuple[str, bool, float]]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     _ = path.write_text(json.dumps(record, indent=2) + "\n")
     return path
+
+
+def write_bundle(root: Path, gate_evidence: Path, jobs: dict[str, str]) -> tuple[Path, list[str]]:
+    """Write the bundle of the gate's evidence file and every CI job's result.
+
+    `jobs` maps a job name to its GitHub result (`success`, `failure`, `cancelled`, `skipped`).
+    Return the bundle's path and why it fails (empty when it passes).
+    """
+    commit = _git(root, "rev-parse", "HEAD")
+    gate = _gate_record(gate_evidence)
+    problems = bundle_problems(commit, gate, jobs)
+    record = {
+        "schema": BUNDLE_SCHEMA,
+        "change": {"commit": commit, "tree": _git(root, "rev-parse", "HEAD^{tree}")},
+        "gate_evidence": gate,
+        "jobs": [{"name": name, "result": jobs[name]} for name in sorted(jobs)],
+        "problems": problems,
+        "result": "failed" if problems else "passed",
+    }
+    path = root / "target" / "evidence" / "bundle.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _ = path.write_text(json.dumps(record, indent=2) + "\n")
+    return path, problems
+
+
+def bundle_problems(commit: str, gate: dict[str, object] | None, jobs: dict[str, str]) -> list[str]:
+    """Return why a bundle fails: a missing or mismatched gate record, or a job that didn't pass."""
+    problems: list[str] = []
+    if gate is None:
+        problems.append("the gate's evidence file is missing")
+    elif gate.get("commit") != commit or gate.get("result") != "passed":
+        problems.append("the gate's evidence is for another commit or did not pass")
+    problems += [
+        f"required job `{name}` has no result" for name in sorted(REQUIRED_JOBS - set(jobs))
+    ]
+    for name, result in sorted(jobs.items()):
+        required = name in REQUIRED_JOBS and result != "success"
+        failed = name not in ADVISORY_JOBS and result not in PASSING_RESULTS
+        if required or failed:
+            problems.append(f"job `{name}` result is `{result}`")
+    return problems
+
+
+def _gate_record(path: Path) -> dict[str, object] | None:
+    """The gate evidence's digest, commit and result, or None when the file is missing."""
+    if not path.is_file():
+        return None
+    data = path.read_bytes()
+    record = cast("dict[str, object]", json.loads(data))
+    change = cast("dict[str, object]", record.get("change", {}))
+    return {
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "commit": change.get("commit"),
+        "result": record.get("result"),
+    }
 
 
 def _git(root: Path, *args: str) -> str:

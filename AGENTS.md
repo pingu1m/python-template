@@ -106,8 +106,8 @@ The why behind these rules: [docs/functional-patterns.md](docs/functional-patter
 - `contracts/` and `specs/`: draft changes only for **new behavior**, and only after the owner
   approves the edit (the session asks). A failing contract means the code changed behavior; fix the
   code, don't edit the contract.
-- Dependencies and gates: `pyproject.toml`, `tools/`, `.claude/`. Edits ask the owner first; so do
-  `uv add`, `uv lock` and `uv remove`.
+- Dependencies and gates: `pyproject.toml`, `tools/`, `.claude/`, and the skill evals in `evals/`.
+  Edits ask the owner first; so do `uv add`, `uv lock` and `uv remove`.
 - The laws and the proved model: `tests/laws.py` and `verification/`. Edits ask the owner first.
   You may fix a proof step; never weaken a theorem's statement or a law, strengthen a
   precondition, add an axiom or `sorry`, or switch a check off.

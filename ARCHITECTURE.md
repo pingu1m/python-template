@@ -7,7 +7,8 @@
 | `src/ledger/core` | 1 | The pure decision core: commands in, events out, state folded from events. | `ledger.shell`, `ledger.cli`, Pydantic, any I/O, clock, randomness, OS or network module |
 | `src/ledger/shell` | 2 | The imperative shell: load history, ask the core, append events. Owns every effect. | `ledger.cli` |
 | `src/ledger/cli.py` | 3 | A thin entrypoint (`ledger`) that parses JSON lines strictly and calls the shell. | — |
-| `tools/` | — | The project's tooling: the gate, tidy, spec-evidence, evidence. | Anything outside the standard library |
+| `tools/` | — | The project's tooling: the gate, tidy, spec-evidence, evidence, the skill-eval grader. | Anything outside the standard library |
+| `evals/` | — | Fixed task sets for the in-house skills, graded offline by `tools/skill_eval.py`. | — |
 
 Layers and core purity are enforced by Import Linter from `.importlinter`; `tools/tidy.py` keeps
 `tools/` on the standard library.
@@ -69,5 +70,6 @@ diffs.
 
 `uv run python -m tools.gate evidence` writes `target/evidence/evidence.json`: the commit and tree,
 Python and uv versions, the lockfile, the git ids of the human-owned policy files, and every
-gate's result. CI uploads it and, on public repositories, signs it with a GitHub artifact
-attestation.
+gate's result. CI's last job (`evidence`) writes `target/evidence/bundle.json`: that file's digest
+plus every CI job's result for the same commit. CI uploads both and, on public repositories, signs
+them with GitHub artifact attestations.

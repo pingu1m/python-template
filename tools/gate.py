@@ -5,6 +5,9 @@
     uv run python -m tools.gate tidy           file size, suppressions, comments, guard config
     uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
     uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE
+    uv run python -m tools.gate bundle FILE JOB=RESULT...
+                                               CI's last job: bundle the gate evidence FILE with
+                                               every job's result into target/evidence/bundle.json
 
 Local runs and CI share the one list in `GATES`, so they can't drift apart.
 """
@@ -130,6 +133,14 @@ def is_unkilled(line: str, patterns: list[str]) -> bool:
     return in_scope and status in {"survived", "no tests", "timeout", "suspicious"}
 
 
+def bundle(gate_evidence: Path, job_results: list[str]) -> list[str]:
+    """Write the evidence bundle from `name=result` pairs; return why it fails, if it does."""
+    jobs = {name: result for name, _, result in (pair.partition("=") for pair in job_results)}
+    path, problems = evidence.write_bundle(ROOT, gate_evidence, jobs)
+    say(f"evidence: wrote {path.relative_to(ROOT)}")
+    return problems
+
+
 def say(line: str) -> None:
     """Print one progress line."""
     _ = sys.stdout.write(line + "\n")
@@ -150,6 +161,8 @@ def main(argv: list[str]) -> int:
         problems = tidy.check(ROOT) if command == "tidy" else spec_evidence.check(ROOT)
     elif command == "mutants" and argv[1:]:
         problems = mutants(argv[1])
+    elif command == "bundle" and argv[1:]:
+        problems = bundle(Path(argv[1]), argv[2:])
     else:
         say(USAGE)
         return 0 if command in {"", "--help", "-h"} else 2

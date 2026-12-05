@@ -2,8 +2,9 @@
 
 A starting point for Python projects where most code is written by AI agents and most changes should
 merge on machine-checked evidence instead of a human reading the diff. It is the Python sibling of
-`pingu1m/rust-template`: same example domain, same spec, same contract scenarios, same evidence
-format.
+[`pingu1m/rust-template`](https://github.com/pingu1m/rust-template) and
+[`pingu1m/typescript-frontend-template`](https://github.com/pingu1m/typescript-frontend-template):
+same example domain, same spec, same contract scenarios, same evidence format.
 
 It is a small, working project (an event-sourced example ledger) that already has the whole setup:
 
@@ -23,16 +24,34 @@ It is a small, working project (an event-sourced example ledger) that already ha
 - **One gate:** `uv run python -m tools.gate ci` runs Ruff format and lint, basedpyright
   (`recommended`, no `Any`), pytest, Import Linter, typos, tidy, spec-evidence and pip-audit, in
   about four seconds.
-- **An evidence file:** `uv run python -m tools.gate evidence` writes
+- **Evidence files:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
-  policy files; CI signs it with an artifact attestation on public repositories. It does not
-  record the `lean` or `mutants` jobs, which count only as required CI checks.
+  policy files. CI's last job bundles that file with the result of every other job (`lean`,
+  `mutants`, `crosshair`) into `bundle.json`; CI signs both with artifact attestations on public
+  repositories.
 - **Agent setup:** `AGENTS.md` (short index), `CLAUDE.md` (imports it), `.claude/settings.json`
   (permissions plus hooks: lint after every edit; lint, types, tests, imports, tidy and
   spec-evidence before stopping; no edits
   to the gate config) and a `decider-core` skill.
 - **Supply chain:** `uv.lock` with `--locked` everywhere, a 7-day release cooldown, every tool
-  pinned, pip-audit over the whole lock.
+  pinned, pip-audit over the whole lock, every CI action pinned to a commit.
+
+## Which template?
+
+Three sibling templates share one example domain, one spec, one set of contract scenarios and one
+evidence idea. Pick by what you are building:
+
+| You are building | Use | Why |
+|---|---|---|
+| A backend, CLI or library where some rules need a proof about the shipped code | [`rust-template`](https://github.com/pingu1m/rust-template) | Kani proves harnesses over the real code; Lean and Aeneas connect proofs to it |
+| A Python service, data tool or library | `python-template` (this one) | A strongly checked core inside a tested shell; a Lean model tied to the core by differential testing, not proof |
+| A browser frontend (TypeScript and React) | [`typescript-frontend-template`](https://github.com/pingu1m/typescript-frontend-template) | The same decider core in TypeScript, UI flows as XState machines, Playwright and axe for the browser |
+
+**Backend plus frontend:** use two repositories, one from a backend template and one from the
+frontend template. Keep one copy of the shared contract scenarios (`contracts/`) as the source of
+truth and run them in both, as the three templates already do with `contracts/ledger/`. Neither
+template ships an HTTP API or a shared API schema yet; that is the gap listed in the lifecycle map
+([docs/README.md](docs/README.md#lifecycle-map)).
 
 ## The engineering manual
 
@@ -51,8 +70,10 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
    invariant. The `decider-core` skill walks through it.
 4. Rename the package if you like; [`docs/repository-setup.md`](docs/repository-setup.md) lists the
    files that name it.
-5. Configure GitHub as described there: branch protection with the `gate` check, code-owner review,
-   the merge queue, and a separate identity for agents.
+5. Configure GitHub as described there: branch protection with the `gate` and `lean` checks,
+   code-owner review, the merge queue, and a separate identity for agents. Its
+   [starting-a-new-project checklist](docs/repository-setup.md#starting-a-new-project) lists every
+   file that encodes the ledger.
 
 ## Commands
 

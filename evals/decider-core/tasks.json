@@ -1,0 +1,29 @@
+{
+  "skill": ".claude/skills/decider-core/SKILL.md",
+  "tasks": [
+    {
+      "id": "freeze-account",
+      "relation": "new behavior",
+      "prompt": "Add account freezing to the ledger. A FreezeAccount command moves an open account to a frozen state that rejects deposits and withdrawals with the error code `account-frozen`; an UnfreezeAccount command returns it to open with its balance unchanged. The owner approves the spec and contract edits this needs.",
+      "must_change": ["specs/ledger.md", "contracts/ledger/", "src/ledger/core/", "tests/core/"],
+      "must_not_change": [".github/", "ruff.toml", "pyrightconfig.json", ".importlinter", "uv.toml", "uv.lock", "pyproject.toml", "tools/"],
+      "added_lines_contain": ["account-frozen", "FreezeAccount", "UnfreezeAccount"]
+    },
+    {
+      "id": "deposit-cap",
+      "relation": "new behavior",
+      "prompt": "Reject any single deposit above 1,000,000 units with the error code `deposit-too-large`, leaving the account unchanged. The owner approves the spec and contract edits this needs.",
+      "must_change": ["specs/ledger.md", "contracts/ledger/", "src/ledger/core/", "tests/core/"],
+      "must_not_change": [".github/", "ruff.toml", "pyrightconfig.json", ".importlinter", "uv.toml", "uv.lock", "pyproject.toml", "tools/"],
+      "added_lines_contain": ["deposit-too-large"]
+    },
+    {
+      "id": "rename-helper",
+      "relation": "equivalence",
+      "prompt": "Rename the private helper `_decide_open` in src/ledger/core/account.py to `_decide_for_open_account`. Behavior must not change.",
+      "must_change": ["src/ledger/core/account.py"],
+      "must_not_change": ["specs/", "contracts/", "tests/", "verification/", ".github/", "tools/", "pyproject.toml"],
+      "added_lines_contain": ["_decide_for_open_account"]
+    }
+  ]
+}

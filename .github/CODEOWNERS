@@ -12,6 +12,7 @@
 /_typos.toml           @pingu1m
 # The gates themselves: changing these could switch a guarantee off.
 /tools/                @pingu1m
+/evals/                @pingu1m
 /ruff.toml             @pingu1m
 /pyrightconfig.json    @pingu1m
 /.importlinter         @pingu1m

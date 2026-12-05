@@ -175,3 +175,25 @@ def test_changed_files_map_to_mutant_globs() -> None:
     assert not gate.is_unkilled(
         "    ledger.core.money.x_f__mutmut_2: killed", ["ledger.core.money.*"]
     )
+
+
+def test_doc_paths_skip_code_blocks_commands_and_patterns() -> None:
+    text = (
+        "See `src/ledger/cli.py` and `docs/`.\n"
+        "Run `uv run python -m tools.gate` on `src/*/core` or `src/<pkg>/core`.\n"
+        "```bash\ncat `src/ghost.py`\n```\n"
+    )
+    assert tidy.doc_paths(text) == ["src/ledger/cli.py", "docs/"]
+
+
+def test_tidy_rejects_a_doc_naming_a_missing_path(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "src" / "real").mkdir(parents=True)
+    _ = (tmp_path / "AGENTS.md").write_text(
+        "`src/real/` `src/gone.py` `target/out.json` `elsewhere/x` `/init`\n"
+    )
+    _ = (tmp_path / "docs" / "a.md").write_text("`docs/missing.md`\n")
+    assert tidy.check_doc_paths(tmp_path) == [
+        "AGENTS.md: `src/gone.py` does not exist; fix or drop the reference",
+        "docs/a.md: `docs/missing.md` does not exist; fix or drop the reference",
+    ]

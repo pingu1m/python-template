@@ -13,6 +13,8 @@
   these to make a test pass, and they check nothing.
 - Core tests use no mocks: the core is pure, so a mock there replaces the behavior under test.
   Coding agents add mocks more often than people do (Hora and Robbes, MSR 2026).
+- Every backticked repository path in the docs exists (see `doc_paths`), so a rename can't leave
+  the docs pointing at nothing.
 """
 
 import ast
@@ -84,6 +86,18 @@ CORE_TESTS = "tests/core/"
 STDLIB = sys.stdlib_module_names
 """Modules `tools/` may import, besides its own."""
 
+DOC_FILES = ("AGENTS.md", "README.md", "ARCHITECTURE.md")
+"""Top-level Markdown files whose paths are checked, besides everything under `DOC_DIRS`."""
+
+DOC_DIRS = ("docs", ".claude/skills", "evals")
+"""Directories whose Markdown files' paths are checked."""
+
+PATTERN_CHARACTERS = frozenset("*<>{}$")
+"""Characters that mark a backticked token as a pattern or placeholder rather than one real path."""
+
+GENERATED_DIRECTORIES = frozenset({"target", ".lake", ".venv", "mutants"})
+"""Build-output directories that docs may name but a fresh checkout lacks."""
+
 
 def check(root: Path) -> list[str]:
     """Return every violation found, one line each."""
@@ -99,7 +113,46 @@ def check(root: Path) -> list[str]:
         lines = (root / path).read_text().splitlines() if (root / path).exists() else []
         if line not in (candidate.split("  #")[0].strip() for candidate in lines):
             problems.append(f"{path}: missing `{line}` ({why})")
+    return problems + check_doc_paths(root)
+
+
+def check_doc_paths(root: Path) -> list[str]:
+    """Return a problem for each backticked path in the docs that names a missing file."""
+    docs = [root / name for name in DOC_FILES if (root / name).exists()]
+    for directory in DOC_DIRS:
+        docs += sorted((root / directory).rglob("*.md")) if (root / directory).is_dir() else []
+    problems: list[str] = []
+    for doc in docs:
+        shown = str(doc.relative_to(root))
+        for path in doc_paths(doc.read_text()):
+            parts = path.removeprefix("./").rstrip("/").split("/")
+            top = parts[0]
+            names_repository = (
+                bool(top) and (root / top).is_dir() and not GENERATED_DIRECTORIES & set(parts)
+            )
+            if names_repository and not (root / "/".join(parts)).exists():
+                problems.append(f"{shown}: `{path}` does not exist; fix or drop the reference")
     return problems
+
+
+def doc_paths(text: str) -> list[str]:
+    """Return backticked tokens outside code blocks that look like one path: a `/`, no spaces."""
+    in_code_block = False
+    paths: list[str] = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code_block = not in_code_block
+            continue
+        if in_code_block:
+            continue
+        paths += [
+            token
+            for token in line.split("`")[1::2]
+            if "/" in token
+            and not any(character.isspace() for character in token)
+            and not PATTERN_CHARACTERS & set(token)
+        ]
+    return paths
 
 
 def check_text(shown: str, text: str) -> list[str]:
