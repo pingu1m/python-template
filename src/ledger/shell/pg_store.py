@@ -189,7 +189,9 @@ def catch_up_summaries(connection: psycopg.Connection[tuple[object, ...]]) -> in
     """
     with connection.transaction():
         _ = connection.execute(
-            "SELECT 1 FROM projection_checkpoints WHERE name = %s FOR UPDATE",
+            """
+            SELECT 1 FROM projection_checkpoints WHERE name = %s FOR UPDATE
+            """,
             (SUMMARY_PROJECTION,),
         )
         rows = _events_after_checkpoint(connection)
