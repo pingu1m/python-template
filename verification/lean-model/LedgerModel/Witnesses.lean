@@ -4,8 +4,9 @@ import LedgerModel.Proofs
 # Witnesses: the theorems' hypotheses can hold
 
 A theorem whose hypotheses can never all be true proves nothing. For each theorem in `Proofs.lean`
-with hypotheses, one concrete input satisfies all of them, so the theorem says something about at
-least that input. `closed_is_final` has no hypotheses and needs no witness.
+with hypotheses, a concrete input below satisfies all of them, checked by `lake build`, so the
+theorem says something about at least that input. Theorems without hypotheses (`closed_is_final`,
+`zero_amount_is_rejected`, `decide_matches_the_spec`) need none.
 -/
 
 namespace Ledger
@@ -32,6 +33,11 @@ example : decide (.opened 0) ⟨2, .close⟩ = .accepted (.closed 2) := rfl
 /-- `balance_stays_in_range`: a balance within range, and an event that applies to it. -/
 example : 10 ≤ maxAmount ∧ evolve (.opened 10) (.deposited 1 5) = some (.opened 15) :=
   ⟨by decide, rfl⟩
+
+/-- `balance_stays_in_range` at the edge: an event that brings the balance to `maxAmount`. -/
+example : maxAmount - 1 ≤ maxAmount ∧
+    evolve (.opened (maxAmount - 1)) (.deposited 1 1) = some (.opened maxAmount) :=
+  ⟨by decide, by decide⟩
 
 /-- `applied_command_is_no_op`: a command whose id is among the applied ids. -/
 example : (⟨1, .close⟩ : Command).id ∈ ({ status := .opened 0, applied := [1] } : Account).applied :=

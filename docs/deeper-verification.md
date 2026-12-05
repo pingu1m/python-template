@@ -38,11 +38,13 @@ Either way, claim "a verified core inside a tested service", never "a verified P
 
 ### What the Lean route claims, exactly
 
-- **Proved** (by Lean's kernel, only standard axioms): six laws about the *model*:
+- **Proved** (by Lean's kernel, only standard axioms): eight laws about the *model*:
   `withdraw_conserves`, `deposit_conserves`, `accepted_events_apply`, `balance_stays_in_range`,
-  `closed_is_final`, `applied_command_is_no_op`.
+  `closed_is_final`, `applied_command_is_no_op`, `zero_amount_is_rejected`, and
+  `decide_matches_the_spec`: the model's `decide` equals the contract table, written separately as
+  `contractTable`, for every status and command, every rejection code included.
 - **Checked about the theorems**: each theorem with hypotheses has a concrete input that satisfies
-  them (`LedgerModel/Witnesses.lean`), and four deliberately wrong models each break at least one
+  them (`LedgerModel/Witnesses.lean`), and 16 deliberately wrong models each break at least one
   theorem (`verification/spec-mutants.sh`).
 - **Tested, not proved**: the Python core gives the model's outcome on 60,000 generated commands
   (2,000 fresh accounts × 30), the same inputs and seed the Rust template uses, and the model passes
@@ -144,9 +146,9 @@ Each of these runs in CI on the example ledger. Copy the pattern for your own do
 | Deterministic simulation | `tests/shell/test_simulation.py`: a Hypothesis state machine where two clients race on one store | `gate` | Under the interleavings tried: the history replays, no reported command is lost or stored twice, and every append extends the history it was decided on |
 | The simulation's own check | `test_the_simulation_catches_a_store_without_the_length_check` | `gate` | The simulation fails against a store without optimistic concurrency, so a green run means something |
 | Mutation testing | `uv run --group mutation python -m tools.gate mutants <base>` (mutmut on changed modules) | `mutants` (PRs) | The tests notice deliberate breakage in the changed files |
-| Lean reference model | `verification/lean-model/` (model, 6 theorems, compiled oracle; copied from the Rust template) | `lean` | The spec's laws, kernel-checked, with only standard axioms (`check-axioms.sh`) |
+| Lean reference model | `verification/lean-model/` (model, 8 theorems, compiled oracle; the Rust template carries the same directory) | `lean` | The spec's laws, kernel-checked, with only standard axioms (`check-axioms.sh`) |
 | Theorem witnesses | `verification/lean-model/LedgerModel/Witnesses.lean` | `lean` | Every theorem's hypotheses hold for at least one concrete input, so none is vacuous |
-| Spec mutation | `verification/spec-mutants.sh`: four wrong models (withdraw past the balance, close with money left, deposit one too many, deposit after close) | `lean` | Each wrong model breaks at least one theorem; the script lists the two mutants no theorem catches |
+| Spec mutation | `verification/spec-mutants.sh`: 16 wrong models (wrong limits, wrong effects, changes after close, and each of the seven rejection codes swapped) | `lean` | Each wrong model breaks at least one theorem, so the theorems are strong enough to notice it |
 | Differential test against Lean | `tests/core/test_lean_oracle.py`: `test_python_core_agrees_with_the_lean_model` (60,000 commands) and `test_the_lean_model_passes_every_ledger_scenario` | `lean` | The Python core agrees with the proved model on every sample (Cedar pattern; evidence, not proof) |
 | The differential test's own check | `test_the_differential_test_catches_a_core_that_refuses_a_full_withdrawal` | `lean` | A core with the edge-value bug the history properties miss disagrees with the model |
 | Strict boundary | `tests/test_cli.py`: 15 rejection cases (coerced strings, floats, bools, null, NaN, Infinity, negatives, `2^64`, unknown fields and commands) | `gate` | Untrusted input that Pydantic's default mode would coerce never reaches the core |
@@ -156,7 +158,7 @@ Local commands:
 ```bash
 uv run pytest tests/shell/test_simulation.py
 cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean && cd ../..
-verification/spec-mutants.sh                      # about 20 s
+verification/spec-mutants.sh                      # about a minute
 uv run pytest tests/core/test_lean_oracle.py -v   # skips when the oracle is not built
 uv run --group symbolic crosshair check --analysis_kind=asserts --report_all tests/laws.py
 uv run --group mutation python -m tools.gate mutants main     # changed since main
