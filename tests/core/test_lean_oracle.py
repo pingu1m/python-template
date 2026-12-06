@@ -5,8 +5,9 @@ the same generated command sequences to the Python core and to the compiled Lean
 identical outcomes, line by line. That ties the Python core to the proved model by testing, not by
 proof (the Cedar pattern): a pass is evidence on the inputs tried, never a theorem about Python.
 
-The generator is the Rust template's, with the same seed, so all three implementations are compared
-on the same 60,000 commands.
+In the template, the generator is the Rust template's, with the same seed, so all three
+implementations are compared on the same 60,000 commands. A project that replaces the example
+rewrites the generator (`_command`), `render` and the deliberately broken core with its model.
 
 The tests skip when the oracle is not built: run `lake build` in `verification/lean-model`.
 CI's `lean` job builds it and sets `LEDGER_LEAN_ORACLE`, so there a missing oracle fails the run.
