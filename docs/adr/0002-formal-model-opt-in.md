@@ -1,6 +1,6 @@
 # ADR 0002: The Lean model is opt-in for projects
 
-- **Status:** proposed (the owner decided this in chat on 2026-12-05; the owner sets accepted)
+- **Status:** accepted (Accepted by the owner, 2026-12-06)
 - **Date:** 2026-12-05
 - **Deciders:** the owner (CODEOWNERS)
 - **Enforced by:** `copier.yml` (`formal_model`, default no, and its `_exclude` entries);
