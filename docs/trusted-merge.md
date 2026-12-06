@@ -77,7 +77,7 @@ exact content.
 | Kind | Paths |
 |---|---|
 | Agent config | `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.mcp.json`, `.codex/`, `.gemini/`, `.cursor/`, `.vscode/` |
-| Repository policy | `.github/` (workflows, `CODEOWNERS`, issue and PR templates), `renovate.json` |
+| Repository policy | `.github/` (workflows, `CODEOWNERS`, issue and PR templates), `renovate.json`, `.pre-commit-config.yaml` (git hooks) |
 | Toolchain and package-manager policy | `pyproject.toml`, `uv.toml`, `uv.lock`, `.python-version` |
 | Gates and the proved model | `tools/`, `ruff.toml`, `pyrightconfig.json`, `.importlinter`, `_typos.toml`, `tests/laws.py`, `tests/conftest.py`, `verification/`, `evals/` |
 | Meaning | `specs/`, `contracts/`, `docs/adr/` |

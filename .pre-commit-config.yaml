@@ -1,0 +1,51 @@
+# Git hooks, run by prek (`repo: builtin` is prek-only). Thin triggers: every check here is also in
+# the gate, which CI runs as the required check; a hook is fast feedback, never the gate. Check
+# only, never rewrite. Humans install them once per clone with `just hooks` (uv run prek install);
+# agents never install, skip or edit them. tidy allows only the gate, gitleaks, `uv lock --check`
+# and tools the gate runs as an `entry` (tools/agent_config.py).
+minimum_prek_version: "0.5.12"
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: builtin
+    hooks:
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: detect-private-key
+  - repo: local
+    hooks:
+      - id: secrets
+        name: secrets in staged changes (gitleaks)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+      - id: lockfile
+        name: uv.lock matches pyproject.toml (uv lock --check)
+        entry: uv lock --check
+        language: system
+        files: ^(pyproject\.toml|uv\.lock|uv\.toml)$
+        pass_filenames: false
+      - id: format
+        name: ruff format --check (staged)
+        entry: uv run --locked --quiet ruff format --check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: lint
+        name: ruff check (staged)
+        entry: uv run --locked --quiet ruff check --output-format=concise --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: typos
+        name: typos (staged)
+        entry: uv run --locked --quiet typos --force-exclude
+        language: system
+        types: [text]
+      - id: fast-gate
+        name: fast gate (same as the Stop hook)
+        entry: uv run --locked --quiet python -m tools.gate fast
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

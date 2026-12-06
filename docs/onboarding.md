@@ -13,12 +13,14 @@ and read the evidence when something looks wrong.
 |---|---|---|
 | uv 0.11.x | Python 3.14, every dev tool and the lockfile; `uv.toml` rejects other minor versions | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | git and the GitHub CLI (`gh`) | Branches, PRs, CI status | Your package manager |
+| just and gitleaks 8.30.1 | `just hooks` installs the git hooks; the pre-commit hook scans staged changes with gitleaks (CI pins the same version) | Your package manager |
 | elan (only with the Lean model) | Builds the Lean model, in projects made with Copier's `formal_model`; every rule change updates it. `uv sync` doesn't install it | The pinned installer in the `lean` job of `.github/workflows/ci.yml`; the README under `verification/` has the build commands |
 
 Then, in a clone:
 
 ```bash
 uv sync --locked                       # Python 3.14 and every pinned tool, from uv.lock
+just hooks                             # the git hooks, once per clone (humans only; agents never)
 uv run python -m tools.gate ci         # every gate: about 9 s warm, up to 14 s the first time
 ```
 

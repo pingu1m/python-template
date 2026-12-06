@@ -2,6 +2,8 @@
 
     uv run python -m tools.gate ci             every gate, stop at the first failure
     uv run python -m tools.gate evidence       every gate, write target/evidence/evidence.json
+    uv run python -m tools.gate fast           the cheap gates and the tests, stop at the first
+                                               failure: what the Stop hook and pre-push run
     uv run python -m tools.gate tidy           file size, suppressions, comments, guard config,
                                                doc paths, invisible characters, cheap-tier plans
     uv run python -m tools.gate spec-evidence  every invariant in specs/ names evidence that exists
@@ -175,6 +177,9 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
 ]
 """Every gate, in the order CI runs them: cheap and local first, the network-bound audit last."""
 
+FAST = ("lint", "types", "imports", "test", "tidy", "spec-evidence")
+"""The gates the agent's Stop hook and the pre-push git hook run: local, no network, seconds."""
+
 SINGLE_CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "tidy": tidy.check,
     "spec-evidence": check_specs,
@@ -195,10 +200,12 @@ class GateResult:
     seconds: float
 
 
-def run_all(*, stop_at_first_failure: bool) -> list[GateResult]:
-    """Run the gates in order and return the result of every gate that ran."""
+def run_all(*, stop_at_first_failure: bool, only: tuple[str, ...] = ()) -> list[GateResult]:
+    """Run the gates in order, or only those named in `only`; return the result of each that ran."""
     results: list[GateResult] = []
     for name, check in GATES:
+        if only and name not in only:
+            continue
         say(f"== {name}")
         started = time.monotonic()
         problems = check(ROOT) if callable(check) else run_program(check)
@@ -287,8 +294,9 @@ def say(line: str) -> None:
 def main(argv: list[str]) -> int:
     """Run the command named in `argv` and return the process exit code."""
     command = argv[0] if argv else ""
-    if command in {"ci", "evidence"}:
-        results = run_all(stop_at_first_failure=command == "ci")
+    if command in {"ci", "evidence", "fast"}:
+        only = FAST if command == "fast" else ()
+        results = run_all(stop_at_first_failure=command != "evidence", only=only)
         if command == "evidence":
             path = evidence.write(ROOT, [(r.name, r.passed, r.seconds) for r in results])
             say(f"evidence: wrote {path.relative_to(ROOT)}")

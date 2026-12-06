@@ -20,8 +20,11 @@
   sections (see `planned_paths`); those paths may be missing anywhere in that plan only.
 - A `Tier: cheap` plan has allowed files, stop conditions and a Done when line per step
   (`tools/plan_tier.py`).
-- No tracked text file holds a zero-width or bidirectional control character: invisible in review,
-  read by agents (the Rules File Backdoor hid instructions this way; docs/security.md).
+- No tracked text file holds a zero-width, bidirectional control, invisible-operator or Unicode tag
+  character: invisible in review, read by agents (the Rules File Backdoor hid instructions this
+  way; tag characters smuggle whole ASCII text; docs/security.md).
+- Agent hooks, editor tasks and git hooks run only what the template allows
+  (`tools/agent_config.py`).
 - `AGENTS.md` stays under `AGENTS_MAX_LINES`: a short file of rules an agent wouldn't infer.
 - The golden event corpus (the JSON files under `contracts/events/`) and the migrations are only
   ever added, never modified or deleted, compared with the merge base of `BASE_REF`; an
@@ -51,7 +54,7 @@ import tokenize
 from pathlib import Path
 from typing import cast
 
-from tools import plan_tier
+from tools import agent_config, plan_tier
 
 MAX_LINES = 800
 """The size at which a file must be split. A prompt to look, not a law: see docs/code-quality.md."""
@@ -138,8 +141,11 @@ BARE_PATH = re.compile(r"[\w.-]+(?:/[\w.-]*)+")
 BARE_PATH_EDGES = "\"'()[],;:.`"
 """Punctuation a sentence or command may put around a path."""
 
-HIDDEN_CHARACTERS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
-"""Zero-width, bidirectional-control and byte-order-mark characters, written as escapes here."""
+HIDDEN_CHARACTERS = re.compile(
+    r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\U000e0000-\U000e007f]"
+)
+"""Zero-width, bidirectional-control, word-joiner and invisible-operator, byte-order-mark and
+Unicode tag characters, written as escapes here."""
 
 AGENTS_MAX_LINES = 200
 """Claude Code's docs advise instruction files under about 200 lines; detail belongs in docs/."""
@@ -236,7 +242,7 @@ def check(root: Path) -> list[str]:
     if agents.exists() and agents.read_text().count("\n") > AGENTS_MAX_LINES:
         problems.append(f"AGENTS.md: over {AGENTS_MAX_LINES} lines; move detail to docs/")
     problems += check_doc_paths(root) + plan_tier.check(root) + check_hidden_characters(root)
-    problems += check_project_readme(root)
+    problems += check_project_readme(root) + agent_config.check(root)
     return problems + check_copy_locks(root) + check_append_only(root)
 
 
@@ -396,7 +402,7 @@ def _read_text(path: Path) -> str | None:
 
 
 def hidden_characters(shown: str, text: str) -> list[str]:
-    """Return one problem per zero-width or bidirectional control character in `text`."""
+    """Return one problem per invisible character (`HIDDEN_CHARACTERS`) in `text`."""
     return [
         f"{shown}:{number}: invisible character U+{ord(found.group()):04X}; delete it"
         for number, line in enumerate(text.split("\n"), start=1)

@@ -12,12 +12,19 @@ deferred-check machinery below apply as volume grows.
 | Where | What | Time |
 |---|---|---|
 | Local, every edit (hook) | Ruff format + check | well under a second |
-| Local, before stopping (hook) | Ruff, basedpyright, pytest, Import Linter, tidy, spec-evidence | about 4 s |
+| Local, before stopping (hook) | `uv run python -m tools.gate fast`: Ruff, basedpyright, Import Linter, pytest, tidy, spec-evidence | about 9 to 11 s on an Apple M4 Pro at load average 8 |
+| Local, every commit (git hook, after `just hooks`) | Merge markers, files over 512 KB, private keys, gitleaks on the staged diff, `uv lock --check` when a lock file is staged, Ruff format and check and typos on the staged files; check only | 0.35 to 0.41 s (budget 2 s) |
+| Local, every push (git hook) | `gate fast`, the same set as the Stop hook | 9 to 10 s (budget 30 s) |
 | Local, full gate | 13 gates, `openapi` and `replay-check` included | about 9 s on an Apple M4 Pro with warm caches, 12 to 14 s on a first run; tests about 5.5 s without a database (the Postgres tests skip) |
 | Local, mutation on the whole package | 1,049 mutants, all killed, with a local Postgres | about 18 s (Apple M4 Pro) |
 | Local, CrossHair on the laws | 4 laws | under 1 s |
 | Local, Lean model (with `formal_model`) | cold `lake build` after the toolchain download; three oracle tests | about 17 s; about 1.5 s |
 | CI, per job | gate, mutants, crosshair, store-integration, package, and lean with the Lean model | under a minute or two each, mostly setup |
+
+Git hooks are fast feedback only. `--no-verify`, `SKIP=` and hooks never installed skip them, and
+some agent tools skip them by default (Aider, the Codex app's commit button, Cursor's Source Control
+panel), so nothing counts on a hook having run: the required CI checks are the gate. If the push
+hook grows past 30 s warm, move the slow part to CI; never sample or skip inside the gate.
 
 Keep it there: no CI job should take more than a few minutes. If one grows, split or scope it
 before adding runners.

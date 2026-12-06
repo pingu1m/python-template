@@ -89,6 +89,13 @@ dora-03):
   and PR numbers, so squash merges don't break lead time) and **incidents** (each linked to the
   deployment that caused it). Rework rate needs one more field: a planned or unplanned flag on
   every deploy, set from the PR (for example a fix-forward label).
+- In git and on GitHub, without asking the model to write anything: Claude Code's automatic
+  `Co-Authored-By` trailer marks agent commits (count it case-insensitively,
+  `git log --format='%(trailers:key=Co-Authored-By,valueonly)'`); `git revert`'s own text, "This
+  reverts commit <sha>", marks reverts; PR labels set by the harness (agent, fix-forward) mark the
+  rest. CI checks that the PR title, which becomes the squash commit's subject, is a Conventional
+  Commits subject. No commit-msg hook: voluntary trailers undercount (the Linux kernel dropped
+  `Assisted-by:` when about 10% of commits carried it).
 - Google's Four Keys reference implementation was archived in January 2024; don't adopt it.
   Apache DevLake is maintained but does not compute rework rate (official: each project's docs).
 - Start with the DORA Quick Check or a short script over the event log; don't build integrations
