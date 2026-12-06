@@ -53,6 +53,13 @@ writers (official).
 Start with a weak schema plus an explicit version, then pure upcasters: the study's advice, and
 what 11 and 12 of its 25 engineers used (study).
 
+A stored event is a fact that was accepted under the rules of its day. Replay applies facts and
+never re-checks rules: `evolve` rejects only an event that can't follow the state (an overflow, a
+negative total, a repeated command id), and every business rule (a limit, a cap, a date) lives in
+`decide`. A rule checked in `evolve` would apply to old history too, so tightening it would make
+stored streams unreplayable. The corpus replay below catches that only when the corpus holds an
+event the new rule would refuse, so keep events at the old limits in it.
+
 - The stored envelope carries `event_version` (an int, starting at 1) beside `event_type`; domain
   events stay unversioned.
 - `src/ledger/core/upcast.py` holds `encode` (domain event to the current stored form) and

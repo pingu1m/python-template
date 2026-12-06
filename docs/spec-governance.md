@@ -95,7 +95,9 @@ gate log); the implementation PR writes the tests and sets `approved`, which mak
 strict again. A spec can't be approved with evidence that doesn't exist, because that PR fails.
 Two more rules keep the evidence honest whatever the status: a cited name must be defined once in
 `src/` or `tests/`, and no two specs may cite the same name, so a new spec can't pass on another
-domain's tests. An evidence cell is any cell under an `Evidence`, `Pinned by` (edge cases) or
+domain's tests. A new domain's spec PR lands while the example spec (or another domain's) still
+cites the natural names, such as `test_replaying_the_log_reproduces_the_state`, so prefix the new
+spec's evidence names with its domain noun (`test_replaying_a_site_log_reproduces_the_state`). An evidence cell is any cell under an `Evidence`, `Pinned by` (edge cases) or
 `Check` (non-functional rows) header, so a test an edge case names must exist too. In the Evidence column, backticks hold evidence only: a test, law or class name,
 or a path from the repository root (`contracts/events/<domain>/v2/`, not a bare `v2`); a backticked
 token that is neither, such as `2^64 - 1`, is read as prose.
@@ -112,12 +114,14 @@ checking them.
 After release the spec stays `approved`, so replay-check keeps running every existing scenario and
 corpus folder through the PR. The spec PR (`specs/` and `contracts/` only) writes the new version:
 
-- **New rows:** start the Evidence cell with `pending:`. Only that row's missing evidence is
-  pending; every unmarked row stays strict. A pending row whose evidence all exists fails the gate,
-  so the implementation PR drops the marker.
+- **New rows:** start the evidence cell with `pending:`: the Evidence cell, or the `Pinned by`
+  cell of an edge case and the `Check` cell of a non-functional row, which spec-evidence reads the
+  same way. Only that row's missing evidence is pending; every unmarked row stays strict. A pending
+  row whose evidence all exists fails the gate, so the implementation PR drops the marker.
 
   ```markdown
   | `desk-booking` | the desk may book a blocked patient | pending: property `test_desk_books_blocked` |
+  | a booking made at the cutoff minute | refused with `too-late` | pending: `contracts/<domain>/<name>.scenario.pending` |
   ```
 
 - **A changed row:** keep the approved row as it is and add the new wording as a new pending row
@@ -140,8 +144,16 @@ corpus folder through the PR. The spec PR (`specs/` and `contracts/` only) write
   code, `git grep` every scenario line with the same command and an `error` result, and check that
   the new code's place in the Rejected with order keeps that line's expected result; for a new
   limit, check that no accepted line in an existing scenario breaks it. A conflict is a spec
-  question: change the new rule or its place in the order, never an existing scenario.
-  `spec-review` checks this too.
+  question: change the new rule or its place in the order, never an existing scenario, unless the
+  owner means the change (next item). `spec-review` checks this too.
+- **An existing scenario line the new version changes on purpose** (a relaxed limit turns a
+  refusal into an acceptance): the spec PR leaves the scenario as it is, since it still holds
+  against today's code, and names the file, the line and its old and new expected result in the
+  Changes section. The implementation PR changes that line with the code, and the PR body quotes
+  the Changes entry. A changed line the spec PR's Changes doesn't name is a weakened scenario.
+- **Check the new rule against stored events too.** Put a new rule in `decide` only. `evolve`
+  applies stored facts without re-checking rules ([persistence.md](persistence.md#event-versioning-and-upcasters)),
+  so a rule there would refuse old streams accepted before it existed.
 - **A new event version's corpus folder** (`contracts/events/<domain>/v2/`) lands in the
   implementation PR, with the upcaster that reads it ([persistence.md](persistence.md#event-versioning-and-upcasters)).
   A new event *type* needs no new version: its golden events are a new stream file in the existing

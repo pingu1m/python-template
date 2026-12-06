@@ -31,7 +31,13 @@ expert-found issues and raise many false flags (study), so it never blocks a mer
   (`contracts/events/`).
 - **Settled decisions:** a decision the owner settled in the interview is not reopened as a matter
   of taste, but a settled decision that contradicts a row, a scenario or another decision is still
-  a finding; quote both and name the interview question.
+  a finding; quote both and name the interview question. An owner override of your recommended
+  answer is settled too; check only that the overridden value reached every row that uses it.
+- **A brand-new domain** has no core, corpus or schema yet, so the facts above are the issue, the
+  interview answers and the spec itself; say under "Not reviewed" which repository facts didn't
+  exist. Its evidence is pending by design: check that each cited name would fail if the behavior
+  were wrong, never that it runs. Read the PR without a checkout if you have none
+  (`gh pr diff <number>`, `gh api repos/<owner>/<repo>/contents/<path>?ref=<branch>`).
 
 ## Part 1: the premise
 
@@ -60,8 +66,11 @@ expert-found issues and raise many false flags (study), so it never blocks a mer
   finding; quote the answer.
 - **A pending rule against existing scenarios:** for each new rejection code or limit, find every
   existing scenario line with the same command (`git grep`) and check that the new code's place
-  in the Rejected with order keeps its expected result. The contract test can't see this until
-  the code exists (`docs/spec-governance.md`, Changing an approved spec).
+  in the Rejected with order keeps its expected result. A line the new version changes on purpose
+  must be named in the spec's Changes section; one that changes without that is a finding. So is
+  a row that makes replay refuse events the old rules accepted: stored history must still replay.
+  The contract test can't see this until the code exists (`docs/spec-governance.md`, Changing an
+  approved spec).
 
 ## The comment
 

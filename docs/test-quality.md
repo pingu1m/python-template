@@ -42,6 +42,17 @@ the full report is `python-07-test-quality.md` in the research notes.
 - **An exhaustive `match` breeds equivalent mutants.** A `case X(): pass` arm for a variant a
   predicate ignores keeps the `match` exhaustive (no `case _:`, docs/code-quality.md), and mutmut
   reports removing it as a survivor. Mark the arm `# pragma: no mutate -- exhaustive match arm`.
+- **A mutant only a random draw kills is a survivor.** Hypothesis rarely draws the inputs where a
+  boundary bug shows (a century's leap day, the last value of a range), so the same mutant can die
+  on one run and survive the next (seen on a test project: civil-date code whose `// 36_524`
+  mutant only era-end days expose). Pin the inputs that kill it: `@example` or a parametrized list
+  of boundary values, or, when the domain is small, every value (one 400-year Gregorian cycle is
+  146,097 days and takes a fraction of a second). A fix is done when two mutation runs in a row
+  agree.
+- **One equivalent mutant on a line with useful ones.** `# pragma: no mutate` switches off every
+  mutant on its line, the ones that would catch real bugs included. Rewrite the expression instead
+  so the equivalent mutant no longer exists, or move the equivalent part onto a line of its own and
+  mark only that line.
 - **Every non-killed status fails the gate**: `survived`, `no tests`, `timeout` and `suspicious`.
   A timeout is not a kill.
 
