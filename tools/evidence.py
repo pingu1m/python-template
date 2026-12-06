@@ -44,6 +44,7 @@ POLICY_PATHS = [
     ".cursor",
     ".vscode",
     "renovate.json",
+    ".pre-commit-config.yaml",
     "migrations",
     "copier.yml",
 ]

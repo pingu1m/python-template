@@ -194,6 +194,11 @@ def test_tidy_rejects_a_removed_guard_line(tmp_path: Path, path: str, line: str)
         pytest.param(0x202E, id="right-to-left override"),
         pytest.param(0x2066, id="left-to-right isolate"),
         pytest.param(0xFEFF, id="byte-order mark"),
+        pytest.param(0x2060, id="word joiner"),
+        pytest.param(0x2064, id="invisible plus"),
+        pytest.param(0xE0001, id="language tag"),
+        pytest.param(0xE0041, id="tag latin capital a"),
+        pytest.param(0xE007F, id="cancel tag"),
     ],
 )
 def test_tidy_rejects_an_invisible_character(code_point: int) -> None:

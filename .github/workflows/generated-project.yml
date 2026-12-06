@@ -18,6 +18,7 @@ on:
       - "tools/**"
       - ".claude/**"
       - ".github/**"
+      - ".pre-commit-config.yaml"
   push:
     branches: [main]
   workflow_dispatch:

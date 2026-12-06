@@ -25,6 +25,7 @@ Every step, and every file the example domain lives in:
 
 ```bash
 uv sync --locked                                   # Python 3.14 and every pinned tool
+just hooks                                         # once per clone: git hooks (humans only)
 uv run python -m tools.gate ci                     # every gate; stop at the first failure
 uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
 uv run --group mutation python -m tools.gate mutants origin/main   # mutation-test what changed

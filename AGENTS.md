@@ -94,8 +94,9 @@ Every PR says which one it is (the PR template asks):
   commented-out code; no change-history comments; module constants have a docstring; the guard
   config stays; `tools/` uses the standard library only; no assertion that is always true; no
   mocks in `tests/core` (the core is pure: call it); doc and plan paths exist; a `Tier: cheap` plan
-  has Allowed files, Stop conditions and a Done when line per step; no zero-width or
-  bidirectional control character in any file; this file stays under 200 lines. Why:
+  has Allowed files, Stop conditions and a Done when line per step; no invisible
+  (zero-width, bidirectional, tag) character in any file; agent, editor and git hooks run only
+  allowed commands; this file stays under 200 lines. Why:
   [docs/test-quality.md](docs/test-quality.md).
 - Supply chain: `uv.lock` is used with `--locked` everywhere; `uv.toml` refuses releases younger
   than 7 days; pip-audit checks every locked package; every package's licence is on the allow-list
@@ -166,7 +167,7 @@ writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
   You may fix a proof step; never weaken a theorem's statement or a law, strengthen a
   precondition, add an axiom or `sorry`, or switch a check off.
 - Agent config and bot policy: `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `.codex/`, `.gemini/`,
-  `.cursor/`, `.vscode/` and `renovate.json`, with `.claude/` above. Attacks arrive through these
+  `.cursor/`, `.vscode/`, `renovate.json` and `.pre-commit-config.yaml` (git hooks), with `.claude/` above. Attacks arrive through these
   files ([docs/security.md](docs/security.md)); edits ask the owner first.
 
 ## No-go zones (only a human changes these)
@@ -181,4 +182,6 @@ writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
 ## Git
 
 - Stage only the files you changed. Never `git add -A` or `git add .`, never force-push, never `--no-verify`.
+- Git hooks (`.pre-commit-config.yaml`) are installed by humans, once per clone, with `just hooks`.
+  Agents never install, skip or edit hooks; a failing hook means fix the change. CI is the gate.
 - Never delete a file you didn't create without asking.

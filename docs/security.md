@@ -1,7 +1,7 @@
 # Security: agents, secrets and the supply chain
 
 **Status:** in the template: agent-config paths behind CODEOWNERS and `ask` permissions, the
-invisible-character check in tidy, gitleaks over each change's commits, zizmor over the workflows,
+invisible-character and agent-config allow-list checks in tidy, git hooks (prek; fast feedback only), gitleaks over each change's commits, zizmor over the workflows,
 `persist-credentials: false` on every checkout, the licence allow-list, pip-audit, the cooldown and
 Renovate config, and a signed SBOM. **To configure:** push protection, a GitHub App identity for
 agents, the sandbox below. **Not built:** a weekly verified-secrets scan.
@@ -49,8 +49,22 @@ Meta's rule (guideline): within one session an agent holds at most two of (A) un
 **Agent config is human-owned (lane D).** Every path an attack above used is in the lane-D list in
 [trusted-merge.md](trusted-merge.md#lane-d-paths): CODEOWNERS routes it to the owner, the agent's
 session asks before an edit, and the evidence file records its exact content. The `tidy` gate
-fails on zero-width and bidirectional control characters (U+200B–U+200F, U+202A–U+202E,
-U+2066–U+2069, U+FEFF) in every tracked or new text file.
+fails on zero-width, bidirectional control, word-joiner and invisible-operator characters
+(U+200B–U+200F, U+202A–U+202E, U+2060–U+2064, U+2066–U+2069, U+FEFF) and the Unicode Tags block
+(U+E0000–U+E007F, which smuggles whole ASCII text) in every tracked or new text file. It also
+fails when `.claude/settings.json` uses a hook event other than `PreToolUse`, `PostToolUse` and
+`Stop` or a hook command outside `"$CLAUDE_PROJECT_DIR"/.claude/hooks/`, when `.vscode/tasks.json`
+runs a task on `folderOpen`, and when a git hook in `.pre-commit-config.yaml` runs anything but the
+gate, gitleaks or a tool the gate runs, or pins a remote hook by anything but a full commit id
+(`tools/agent_config.py`).
+
+**Git hooks are fast feedback, not a control.** `git commit --no-verify`, `SKIP=`, `HUSKY=0`,
+`core.hooksPath` and never installing them all skip a hook, and some agent tools skip hooks by
+default (Aider; the Codex app's commit button; Cursor's Source Control panel). The required CI
+checks are the gate. The pre-commit hook still runs gitleaks on the staged diff: a secret caught
+before the commit never needs rotating. Agents get a PreToolUse guard,
+`.claude/hooks/before-bash.sh`, that refuses those skips; Claude Code's docs say Bash rules are
+not a security boundary, so it only stops the easy skip.
 
 **Sandbox recipe** (local agents; check the keys against Claude Code's sandboxing docs when you set
 it up):

@@ -97,6 +97,7 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
 
 ```bash
 uv sync --locked                                   # Python 3.14 and every pinned tool
+just hooks                                         # once per clone: git hooks (humans only)
 uv run python -m tools.gate ci                     # every gate; stop at the first failure
 uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
 uv run python -m tools.gate tidy                   # file size, suppressions, comments, guard config
