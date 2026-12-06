@@ -30,6 +30,37 @@ catches.
 **Why it helps:** an agent's change to the core can be checked by calling the function, with no
 mocks, timing or network to fake. Mistakes stay local.
 
+### Business dates
+
+`datetime` stays forbidden in the core even though a `date` is a plain value. Import Linter sees
+the module as one node, so allowing it would also allow `date.today()`, `datetime.now()`, and
+`astimezone()` or a naive `timestamp()`, which read the machine's time zone. So the core holds a
+business date (an expiry, the day a cap resets) as a day number, and the shell converts at the
+boundary:
+
+```python
+@dataclass(frozen=True, slots=True, order=True)
+class Day:
+    """A calendar date as `date.toordinal()`: 0001-01-01 is day 1, a Monday."""
+
+    number: int
+
+    def week(self) -> int:
+        """Weeks since 0001-01-01, each starting on a Monday."""
+        return (self.number - 1) // 7
+```
+
+- The shell parses with `Day(date.fromisoformat(text).toordinal())` and renders with
+  `date.fromordinal(day.number).isoformat()`. Since Python 3.11 `fromisoformat` also accepts
+  `20261214` and `2026-W50-1`, so if the API promises `YYYY-MM-DD`, check that shape at the
+  boundary first.
+- Today's date is an argument like any other time: the shell reads the clock and puts a `Day` in
+  the command.
+- A rule that needs the month or the year takes it as one more value the shell derives from the
+  same `date`. Don't write calendar arithmetic in the core: it breeds mutants that only rare dates
+  kill ([test-quality.md](test-quality.md#mutation-testing-mutmut-not-cosmic-ray)).
+- The day number is a plain integer, so CrossHair and a Lean model (`Nat`) use it as it is.
+
 ## 2. Event sourcing, with state as a fold
 
 The event log is the source of truth, and state is computed by folding events. Replaying the stored

@@ -42,9 +42,17 @@ include a `replay-matches` invariant or the spec-evidence check fails.
   command class (basedpyright's `reportMatchNotExhaustive` fails a missing case); an
   already-processed command id returns `()`.
 - `evolve(account, event) -> Account | ReplayError`: an impossible event is an error, never ignored.
+  `evolve` applies the event's facts and checks only that the event can follow the state (a total
+  that would overflow or go negative, a command already applied). It never re-checks a business
+  rule (a limit, a cap, a date, a permission): rules belong to `decide`, and stored events were
+  accepted under the rules of their day. A rule in `evolve` applies to old history too, so
+  tightening it makes stored streams unreplayable.
 - `replay(events)`: fold `evolve`, stopping at the first error.
 - Time, randomness, ids, rates and permissions come in as arguments. Import Linter forbids `time`,
-  `datetime`, `random`, `os`, I/O and network modules in the core; don't work around it.
+  `datetime`, `random`, `os`, I/O and network modules in the core; don't work around it. A business
+  date is a day number the shell converts from a `date` (`Day` in
+  [functional-patterns.md](../../../docs/functional-patterns.md#business-dates)); today's date
+  arrives in the command.
 - Effects other than storing events: return them as data (a closed union of effect dataclasses)
   for the shell in `src/<pkg>/shell` to perform.
 

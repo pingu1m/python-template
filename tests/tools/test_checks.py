@@ -226,6 +226,11 @@ def test_spec_evidence_skips_the_spec_template(tmp_path: Path) -> None:
     assert spec_evidence.check(root) == []
 
 
+def test_the_import_contracts_run_before_the_tests() -> None:
+    order = [name for name, _ in gate.GATES]
+    assert order.index("imports") < order.index("test")
+
+
 def test_changed_files_map_to_mutant_globs() -> None:
     assert gate.module_pattern(Path("src/ledger/core/money.py")) == "ledger.core.money.*"
     assert gate.module_pattern(Path("src/ledger/shell/__init__.py")) == "ledger.shell.*"

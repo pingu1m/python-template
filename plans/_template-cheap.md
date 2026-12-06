@@ -76,7 +76,9 @@ Stop, write what happened under Deviations, and hand back when:
 `N passed` line); `tidy` and `spec-evidence` print nothing on success, so end those commands with
 `&& echo ok`; a step whose tests need Postgres puts the variable in the command
 (`TEST_DATABASE_URL=postgresql://... uv run pytest ...`). A Change that edits existing text quotes
-the old text byte for byte, copied from the file, in a ```text block.>
+the old text byte for byte, copied from the file, in a ```text block. Put that block at column 0,
+never inside a numbered or bulleted item: a block nested in a list item carries the item's
+indentation, so the quote no longer matches the file.>
 
 ### Step 1: <short name>
 

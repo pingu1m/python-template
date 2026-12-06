@@ -66,11 +66,13 @@ shared understanding.
 1. Remove the `needs-clarification` label.
 2. Copy `specs/_template.md` to `specs/<domain>.md` (or edit the existing domain's spec) with
    `Status: draft`. Write each settled behavior as one EARS row in Requirements, with the test
-   name or scenario that will check it in the Evidence column; every rejectable command gets an
-   `IF … THEN` row. When one command can break several rules, add a row that says which code
+   name or scenario that will check it in the Evidence column (in a new domain, put the domain
+   noun in each test name, `test_replaying_a_site_log_reproduces_the_state`: no two specs may cite
+   one name, and the example spec keeps its names until the implementation PR); every rejectable
+   command gets an `IF … THEN` row. When one command can break several rules, add a row that says which code
    wins (`WHEN a command breaks more than one rule THE SYSTEM SHALL reject it with the first code
    in its Rejected with cell`). Say in Interfaces or Terms what each event carries, since replay
-   can re-check only what the events hold. Record a decision the author left to you as an
+   can rebuild only what the events hold. Record a decision the author left to you as an
    assumption marked **guess**; leave at most three `[NEEDS CLARIFICATION: …]` markers for the
    owner.
 3. Write each scenario a row cites in `contracts/<domain>/` in the same PR: `<name>.scenario` for

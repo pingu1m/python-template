@@ -83,7 +83,8 @@ words, no rules the spec already states.
       listed in its `## Creates` and `## Deletes` sections (one backticked path per bullet); a
       cheap plan is complete.
 - [ ] Every old snippet a Replace or Change quotes was copied from the file and matches it byte
-      for byte, line breaks included; replay the plan on a clean checkout if you can.
+      for byte, line breaks included, in a block at column 0 outside any list item (a block nested
+      in a list item gains the item's indentation); replay the plan on a clean checkout if you can.
 - [ ] A step's prose and its Change agree (a step that says "docstrings only" doesn't replace the
       whole file).
 - [ ] No two instructions conflict; where they could, the plan says which wins.
