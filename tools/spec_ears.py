@@ -58,6 +58,15 @@ NOT_EARS = (
 )
 """The problem for a row that matches no EARS form, with the fix."""
 
+LIST_COMMA = re.compile(r",(?! (?:THE|THEN|WHEN|IF|WHERE) )", re.IGNORECASE)
+"""A comma that opens no next clause: a list inside a clause, which `EARS` reads as its end."""
+
+LIST_IN_CLAUSE = (
+    "is not one EARS sentence; a comma ends the WHEN, IF, WHILE or WHERE clause, so join a list"
+    " inside one with `or` or `and`"
+)
+"""The problem for a row that fails `EARS` because of a `LIST_COMMA` before its SHALL."""
+
 
 def check(root: Path) -> list[str]:
     """Return every problem in every spec under `root/specs`, each naming its file and row."""
@@ -90,7 +99,7 @@ def requirement_rows(text: str) -> list[tuple[str, str]]:
 
 def requirement_problems(text: str) -> list[str]:
     """What is wrong with one requirement sentence, each phrased with its fix."""
-    problems = [] if EARS.match(text) else [NOT_EARS]
+    problems = [] if EARS.match(text) else [_not_ears_problem(text)]
     shalls = len(SHALL.findall(text))
     if shalls > 1:
         problems.append(f"has {shalls} SHALL clauses; split it into one row per SHALL")
@@ -100,6 +109,12 @@ def requirement_problems(text: str) -> list[str]:
         for word in weak
     ]
     return problems
+
+
+def _not_ears_problem(text: str) -> str:
+    """Why a row matches no EARS form: a list comma before its SHALL, or the form itself."""
+    before_shall = SHALL.split(text, maxsplit=1)[0]
+    return LIST_IN_CLAUSE if LIST_COMMA.search(before_shall) else NOT_EARS
 
 
 def _open_question_problems(shown: str, text: str) -> list[str]:

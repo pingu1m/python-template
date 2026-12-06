@@ -28,7 +28,8 @@ that reads `verified` stays safe even when `main` goes red. The real options:
    (default no: whether to add the Lean model,
    [deeper-verification.md](deeper-verification.md#should-this-be-proved)), and fills in the
    `CODEOWNERS` lines, the project README and, with the Lean model, its files and CI job.
-2. **Set ownership:** `name` and `description` in `pyproject.toml`, and the owner in `specs/`.
+2. **Set ownership:** `name` and `description` in `pyproject.toml`, the opening paragraph of
+   `AGENTS.md` (it describes the example domain), and the owner in `specs/`.
 3. **Replace the example domain** with yours: follow [Starting a new project](#starting-a-new-project)
    below.
 4. **Branch protection on `main`** (a ruleset):
@@ -88,7 +89,7 @@ that reads `verified` stays safe even when `main` goes red. The real options:
 nobody can record an approval and "require review from code owners" can't be on. Until a second
 person or an agent identity (step 5) exists, the owner's merge of a spec PR is the approval; say so
 in the PR. The same holds in lane D (a migration, a stored-event change, a gate): write
-`Human reviewer: solo owner` and the "Why this is correct" paragraph yourself before merging,
+`Human reviewer: solo owner: my merge is the review` and the "Why this is correct" paragraph yourself before merging,
 naming the evidence you checked; the agent never drafts it. Steps 4, 9, 10 and 13 also need a
 public repository or a paid plan; on a free private one they wait.
 
@@ -136,7 +137,9 @@ folder name.
 set the spec to `approved`; from then on spec-evidence is strict, and the gate's `replay-check`
 runs the scenarios in `contracts/<domain>/` (it fails when an approved spec has none) and every
 version folder in `contracts/events/<domain>/`. Delete the example spec and
-scenarios with the example code. Replace each item below, or
+scenarios with the example code, in the same step that approves yours: while both specs cite the
+same test, spec-evidence fails. This PR is new behavior in every module, so plan it at the frontier
+or mid tier, not as one cheap plan ([plans/README.md](../plans/README.md#tier)). Replace each item below, or
 delete it; keep the shape. When you delete an example file, tidy lists every doc that still names
 it: backticked paths and globs in the Markdown under the top level, `docs/`, `.claude/skills/`,
 `evals/`, `plans/`, `contracts/`, `specs/` and `verification/`, paths in their code blocks, and
@@ -147,19 +150,19 @@ finds anything left.
 |---|---|---|
 | The domain code | `src/<package>/` (`core/`, `shell/`, `http/`, `cli.py`, `replay_check.py`) | Write your deciders with the `decider-core` skill; keep the core pure |
 | The tests | `tests/core/`, `tests/shell/`, `tests/http/`, `tests/test_cli.py`, `tests/test_replay_check.py`, `tests/strategies.py`, `tests/laws.py` | One property or law per invariant; keep the simulation and the store laws if your shell has concurrency; `tests/core/test_purity.py` keeps scanning your core |
-| The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own under a new number (`0002_<yours>.sql`): a listed path may be deleted but never written again, so a new `0001_events.sql` fails tidy |
+| The store schema | `migrations/` | The template's `0001_events.sql` creates the generic `events` and `projection_checkpoints` tables and the example's `account_summaries`. Either keep it and add `0002_<yours>.sql` (then name your checkpoint row in every query: `WHERE name = ...`), or delete it through the allowance below and write your own under a new number (`0002_<yours>.sql`): a listed path may be deleted but never written again, so a new `0001_events.sql` fails tidy. Either way, no migration drops `account_summaries` here: squawk (CI's `store-integration` job, not `tools.gate`) bans `DROP TABLE`, so keep the unused table and retire it later ([persistence.md](persistence.md#retiring-a-table)) |
 | The event corpus | `contracts/events/<package>/` | Delete the example corpus files (the rename put them in the allowance) and add your own in a new folder, with its own `expected-state.json`: your domain's name, or `v2` if the domain kept the package name, because a listed path may be deleted but never written again. Point `tests/shell/test_corpus.py` and `tests/test_replay_check.py` at it; the gate's `replay-check` finds every version folder itself |
-| The API contract | `contracts/api/<package>.openapi.json` | Regenerate it with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` |
+| The HTTP layer and the API contract | `src/<package>/http/`, `tests/http/`, `contracts/api/<package>.openapi.json` | Change the routes and their tests together, then regenerate the contract in the same step with `uv run python -m <package>.http.openapi --write contracts/api/<package>.openapi.json` and commit it; the gate's `openapi` check fails on a stale one |
 | The rejection codes | the code table in `docs/operations.md` | One row per error code; `tests/tools/test_error_codes.py` fails when the table and the core disagree |
 | Telemetry and SLOs | instrument names in `src/<package>/shell/telemetry.py` and its tests, `ops/slo.yaml` | Keep the names and the SLO metrics in step |
-| The spec table and the trusted base | `expected` in `tests/laws.py`, `verification/TRUSTED-BASE.md` | Transcribe your contract table into `expected` by hand; keep one trusted-base row per check |
+| The spec table and the trusted base | `expected` in `tests/laws.py`, `verification/TRUSTED-BASE.md` | Transcribe your contract table into `expected` by hand; keep one trusted-base row per check. Without the Lean model the file has no Lean rows; rewrite the remaining rows (the laws, the scenarios, the corpus) for your domain's names |
 | The Lean model and oracle (only with `formal_model`) | the `lean-model` folder, `spec-mutants.sh`, `check-axioms.sh` and the README in `verification/`, `test_lean_oracle.py` in `tests/core/`, the `lean` job in `.github/workflows/ci.yml` | Model your rules, or drop Lean (below). `spec-mutants.sh` mutates the example's code by exact text and stops at the first text it can't find, so rewrite its mutations with the model; update the theorem and file lists in the verification README and the Lean rows of the trusted base |
 | The contracts index | `contracts/README.md`, `contracts/events/README.md` | Name your scenarios and corpus folder; the gate's `replay-check` finds them from the spec's name, with no list to edit |
 | The `replay-matches` requirement | `REQUIRED_INVARIANT` in `tools/spec_evidence.py` | Keep it if your domain is event-sourced (the template requires it); give every spec a `replay-matches` row naming your replay property |
 | The skill eval | `evals/decider-core/tasks.json`, `tests/tools/test_skill_eval.py`, `.claude/skills/decider-core/SKILL.md` | Rewrite the three tasks, the test's example diff and the skill's worked example for your domain |
 | The issue form | `.github/ISSUE_TEMPLATE/change-request.yml` | Its `area` example uses placeholders; add your domain's paths if you like |
 | The owner | `.github/CODEOWNERS` (Copier fills it in) and the spec header | Use the same owner in both |
-| Example words in prose | anywhere tidy doesn't look: `ARCHITECTURE.md`'s codemap, the `curl` lines in `docs/release.md`, endpoint names in `docs/persistence.md`, task ids in `evals/README.md` | Tidy lists stale paths, not bare file names or words. Before the implementation PR, run `git grep -n -i -e account -e deposit -e withdraw -e balance` and rewrite or delete each hit that still describes the example |
+| Example words in prose | anywhere tidy doesn't look: `ARCHITECTURE.md`'s codemap, the `curl` lines in `docs/release.md`, endpoint names in `docs/persistence.md`, task ids in `evals/README.md` | Tidy lists stale paths, not bare file names or words. Before the implementation PR, run `git grep -n -i -e account -e deposit -e withdraw -e balance` and rewrite or delete each hit that describes your project. The template's manual (`docs/` pages such as functional-patterns, code-quality, deeper-verification, test-quality, verification-stack) uses the bank example to explain the template itself, and `copier update` keeps it in sync: leave those examples, and fix only the paths tidy lists |
 
 **Replacing the example corpus and migration once.** Tidy keeps `migrations/` and the corpus
 files append-only against `origin/main`, and Copier puts the template's on `main` in the first

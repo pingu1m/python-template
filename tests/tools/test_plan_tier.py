@@ -8,11 +8,15 @@ ROOT = Path(__file__).resolve().parents[2]
 """The repository root."""
 
 SECTIONS = {
+    "facts": "## Facts (verified 2026-12-05)\n\n- `parse` takes one `str`\n",
     "allowed": "## Allowed files\n\n- `src/x.py`\n",
+    "forbidden": "## Forbidden\n\n- No new dependencies\n",
     "stop": "## Stop conditions\n\n- 2 consecutive red gate runs\n",
     "steps": (
-        "## Steps\n\n### Step 1: parse\n\nDone when: `uv run pytest` prints 1 passed\n\n"
-        "### Step 2: render\n\nDone when: `uv run pytest` prints 2 passed\n"
+        "## Steps\n\n### Step 1: parse\n\n**Test first** (tests/test_x.py, `test_parse`)\n\n"
+        "Done when: `uv run basedpyright` exits 0 and `uv run pytest` prints 1 passed\n\n"
+        "### Step 2: render\n\n**Test first** (tests/test_x.py, `test_render`)\n\n"
+        "Done when: `uv run python -m tools.gate ci` ends with no failed gate\n"
     ),
 }
 """The parts of a complete cheap-tier plan, by name."""
@@ -55,10 +59,42 @@ def test_a_cheap_tier_plan_with_no_steps_fails() -> None:
     ]
 
 
+def test_a_cheap_tier_plan_without_facts_or_forbidden_fails() -> None:
+    assert plan_tier.cheap_plan_problems(_cheap_plan(("facts", "forbidden"))) == [
+        (
+            "`Tier: cheap` plan has no `## Facts` section; list the call shapes and paths you"
+            " checked, or plan for a higher tier"
+        ),
+        (
+            "`Tier: cheap` plan has no `## Forbidden` section; list what no step may do, or plan"
+            " for a higher tier"
+        ),
+    ]
+
+
 def test_a_step_without_a_done_when_line_fails_and_is_named() -> None:
-    plan = _cheap_plan().replace("Done when: `uv run pytest` prints 2 passed", "Run the tests.")
+    plan = _cheap_plan().replace(
+        "Done when: `uv run python -m tools.gate ci` ends with no failed gate", "Run the tests."
+    )
     assert plan_tier.cheap_plan_problems(plan) == [
         "step `### Step 2: render` has no Done when line; add the command and its expected output"
+    ]
+
+
+def test_a_step_without_a_test_first_line_fails_and_is_named() -> None:
+    plan = _cheap_plan().replace("**Test first** (tests/test_x.py, `test_render`)", "")
+    assert plan_tier.cheap_plan_problems(plan) == [
+        "step `### Step 2: render` has no Test first line; give the test file, name and assertions"
+    ]
+
+
+def test_a_done_when_line_that_only_runs_tests_fails() -> None:
+    plan = _cheap_plan().replace("`uv run basedpyright` exits 0 and ", "")
+    assert plan_tier.cheap_plan_problems(plan) == [
+        (
+            "step `### Step 1: parse` has no type check in its Done when line; pytest does not"
+            " type-check, so add `uv run basedpyright` (or end with `uv run python -m tools.gate`)"
+        )
     ]
 
 

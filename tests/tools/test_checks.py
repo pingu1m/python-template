@@ -113,6 +113,17 @@ def test_spec_rows_are_read_from_the_evidence_column() -> None:
     assert spec_evidence.evidence_rows(table) == [("a", "test `t` and `b/c.md`")]
 
 
+def test_an_edge_case_pinned_by_cell_and_a_non_functional_check_cell_are_evidence_too() -> None:
+    table = (
+        "| Case | Expected | Pinned by |\n|---|---|---|\n| zero | rejected | `test_zero` |\n\n"
+        "| Target | Number | Check |\n|---|---|---|\n| latency | 50 ms | `ops/slo.yaml` |\n"
+    )
+    assert spec_evidence.evidence_rows(table) == [
+        ("zero", "`test_zero`"),
+        ("latency", "`ops/slo.yaml`"),
+    ]
+
+
 def test_every_spec_cites_evidence_that_exists() -> None:
     assert spec_evidence.check(ROOT) == []
 
@@ -262,6 +273,32 @@ def test_tidy_rejects_a_doc_naming_a_missing_path(tmp_path: Path) -> None:
     assert tidy.check_doc_paths(tmp_path) == [
         "AGENTS.md: `src/gone.py` does not exist; fix or drop the reference",
         "docs/a.md: `docs/missing.md` does not exist; fix or drop the reference",
+    ]
+
+
+def test_planned_paths_come_only_from_the_creates_and_deletes_sections() -> None:
+    text = (
+        "## Creates\n\n- `src/a.py`\n\n## Allowed files\n\n- `src/b.py`\n\n"
+        "## Deletes\n\n- `src/c.py`\n- `tests/d.py`\n\n## Steps\n\n- `src/e.py`\n"
+    )
+    assert tidy.planned_paths(text) == ["src/a.py", "src/c.py", "tests/d.py"]
+
+
+def test_a_plan_may_name_the_files_it_creates_or_deletes_and_nothing_else(tmp_path: Path) -> None:
+    for folder in ("plans", "src", "docs"):
+        (tmp_path / folder).mkdir()
+    plan = (
+        "## Creates\n\n- `src/new.py`\n\n## Deletes\n\n- `src/old.py`\n\n"
+        "## Steps\n\nWrite `src/new.py`, delete `src/old.py`, edit `src/other.py`.\n"
+        "```bash\ngit rm src/old.py\n```\n"
+    )
+    _ = (tmp_path / "plans" / "7-x.md").write_text(plan)
+    _ = (tmp_path / "plans" / "8-y.md").write_text("Reuse `src/new.py`.\n")
+    _ = (tmp_path / "docs" / "a.md").write_text("## Creates\n\n- `src/new.py`\n")
+    assert tidy.check_doc_paths(tmp_path) == [
+        "docs/a.md: `src/new.py` does not exist; fix or drop the reference",
+        "plans/7-x.md: `src/other.py` does not exist; fix or drop the reference",
+        "plans/8-y.md: `src/new.py` does not exist; fix or drop the reference",
     ]
 
 

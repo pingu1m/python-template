@@ -62,6 +62,8 @@ ban-relative-imports = "all"
 
 [format]
 docstring-code-format = true
+# A plan's snippets are matched byte for byte by its implementer; formatting them breaks the match.
+exclude = ["plans/*.md"]
 
 [lint.isort]
 known-first-party = ["ledger", "tests"]

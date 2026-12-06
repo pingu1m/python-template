@@ -265,6 +265,22 @@ a limit fires, look: usually the function does two jobs (the example's `_decide_
 - Do not split a file to get under a line limit; split when two parts have different reasons to
   change.
 
+**A `match` that grows one arm per event type** (`evolve`, `upcast`) passes `PLR0911` (6 returns)
+until about the fifth event type. That function does one job, read as one table, so don't split it
+into a dispatcher and helpers: the split breeds equivalent "remove the fall-through arm" mutants
+(seen in a test drive). Either suppress the one rule with its reason, on the `def` line, which
+fits within 100 columns when the parameters wrap:
+
+```python
+def evolve_status(  # noqa: PLR0911 -- one arm per event type, read as one table
+    status: Status, event: BookingEvent
+) -> Status:
+    """The status after `event`."""
+```
+
+or, when every arm only builds a value, use a dict from event type to function. The limit itself
+stays as it is.
+
 ## Refactoring safely
 
 Refactoring means behavior does not change, and that has to be shown, not assumed. The PR says

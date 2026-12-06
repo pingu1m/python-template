@@ -8,7 +8,7 @@ import psycopg
 import pytest
 
 from ledger.core import AccountOpened, Amount, CommandId, Deposited
-from ledger.replay_check import USAGE, main
+from ledger.replay_check import EXPECTED_STATE, USAGE, main
 from ledger.shell.pg_store import PgEventStore, catch_up_summaries
 
 ROOT = Path(__file__).parents[1]
@@ -21,14 +21,14 @@ CORPUS = ROOT / "contracts" / "events" / "ledger" / "v1"
 """The golden corpus folder."""
 
 
-def test_the_scenario_and_the_corpus_pass(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_scenario_and_every_corpus_stream_pass(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([str(SCENARIO), str(CORPUS)]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines == [
-        f"{SCENARIO}: ok",
-        f"{CORPUS / '0001-open-deposit-withdraw-close.json'} (account-1): ok",
-        f"{CORPUS / '0002-largest-amount-and-unordered-ids.json'} (account-2): ok",
-    ]
+    streams = [path for path in sorted(CORPUS.glob("*.json")) if path.name != EXPECTED_STATE]
+    assert lines[0] == f"{SCENARIO}: ok"
+    assert [line.split(" (")[0] for line in lines[1:]] == [str(path) for path in streams]
+    assert all(line.endswith("): ok") for line in lines[1:])
+    assert f"{CORPUS / '0001-open-deposit-withdraw-close.json'} (account-1): ok" in lines
 
 
 def test_a_single_corpus_file_passes(capsys: pytest.CaptureFixture[str]) -> None:

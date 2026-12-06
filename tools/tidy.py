@@ -16,6 +16,8 @@
 - Every repository path the docs name exists, so a rename or a deleted example can't leave the
   docs pointing at nothing: backticked paths in Markdown (see `doc_paths`), bare paths in its code
   blocks and in `PLAIN_TEXT_DOCS` (see `bare_paths`), and every backticked glob matches a file.
+  A plan may name the files its own work creates or deletes in its `## Creates` and `## Deletes`
+  sections (see `planned_paths`); those paths may be missing anywhere in that plan only.
 - A `Tier: cheap` plan has allowed files, stop conditions and a Done when line per step
   (`tools/plan_tier.py`).
 - No tracked text file holds a zero-width or bidirectional control character: invisible in review,
@@ -120,6 +122,12 @@ DOC_FILES = ("AGENTS.md", "README.md", "ARCHITECTURE.md")
 
 DOC_DIRS = ("docs", ".claude/skills", "evals", "plans", "contracts", "specs", "verification")
 """Directories whose Markdown files' paths are checked; `docs` includes `docs/adr`."""
+
+PLANS = "plans"
+"""Where plans live; only a plan may name paths its own work creates or deletes."""
+
+PLANNED_SECTIONS = ("## Creates", "## Deletes")
+"""The sections of a plan that list the files its work creates or deletes."""
 
 PLAIN_TEXT_DOCS = ("ops/slo.yaml",)
 """Non-Markdown files whose comments name repository paths without backticks."""
@@ -429,10 +437,11 @@ def check_doc_paths(root: Path) -> list[str]:
             if doc in plain
             else [*doc_paths(text), *bare_paths(text, code_blocks_only=True)]
         )
+        planned: set[str] = set(planned_paths(text)) if doc.parent == root / PLANS else set()
         problems += [
             f"{shown}: `{path}` does not exist; fix or drop the reference"
             for path in dict.fromkeys(paths)
-            if _names_missing_path(root, path)
+            if path not in planned and _names_missing_path(root, path)
         ]
         problems += [
             f"{shown}: `{glob}` matches no file; fix or drop the reference"
@@ -456,6 +465,18 @@ def _names_repository(root: Path, path: str) -> bool:
 def _names_missing_path(root: Path, path: str) -> bool:
     """Whether `path` names a file or folder in this repository that does not exist."""
     return _names_repository(root, path) and not (root / path.removeprefix("./")).exists()
+
+
+def planned_paths(plan: str) -> list[str]:
+    """Return the backticked paths in a plan's `PLANNED_SECTIONS`."""
+    in_planned_section = False
+    lines: list[str] = []
+    for line in plan.splitlines():
+        if line.startswith("## "):
+            in_planned_section = line.strip() in PLANNED_SECTIONS
+        if in_planned_section:
+            lines.append(line)
+    return doc_paths("\n".join(lines))
 
 
 def bare_paths(text: str, *, code_blocks_only: bool = False) -> list[str]:
