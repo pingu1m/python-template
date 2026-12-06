@@ -72,6 +72,16 @@ def test_a_row_that_is_not_an_ears_sentence_fails_with_the_forms_to_use() -> Non
     assert spec_ears.requirement_problems("Deposits raise the balance") == [NOT_EARS]
 
 
+def test_a_trigger_that_lists_things_with_commas_fails_and_names_the_comma() -> None:
+    text = "IF a door number, booking id or length is invalid THEN THE SYSTEM SHALL reject it"
+    assert spec_ears.requirement_problems(text) == [
+        (
+            "is not one EARS sentence; a comma ends the WHEN, IF, WHILE or WHERE clause, so join"
+            " a list inside one with `or` or `and`"
+        )
+    ]
+
+
 def test_a_row_with_two_shall_clauses_fails_and_asks_for_a_split() -> None:
     text = "WHEN close arrives THE SYSTEM SHALL ask and THE SYSTEM SHALL wait"
     assert spec_ears.requirement_problems(text) == [

@@ -2,7 +2,10 @@
 
 <!-- Copy to plans/<issue>-<slug>.md for a task a cheap-tier model implements (plans/README.md).
      A frontier or mid model writes it and checks every fact first. `tidy` fails a `Tier: cheap`
-     plan without Allowed files, Stop conditions, or a Done when line in each step. -->
+     plan without Facts, Allowed files, Forbidden or Stop conditions, or a step without a Test first
+     line and a Done when line that runs basedpyright or the gate. If a step needs more than about
+     150 diff lines, or the plan has to carry whole files, the task is not cheap: write
+     `Tier: mid` with that reason (plans/README.md, Tier). -->
 
 Tier: cheap
 Tier reason: <one line: why a cheap model can do this, e.g. one file, a failing test already shows the bug>
@@ -18,6 +21,8 @@ You are implementing this plan literally.
    Stop conditions. Never silently simplify, rename, reorder, merge or skip an instruction or a test.
 4. Never weaken a test to make it pass.
 5. Finish with the Completion report below. "All green" without it is not done.
+6. The before-stop hook runs the whole cheap gate, so it can stay red until the last step; each
+   step's own Done when command is what tells you the step is done.
 
 ## Goal
 
@@ -33,9 +38,20 @@ You are implementing this plan literally.
 <Each a fact the planner checked by running it: a function's signature, a dataclass's fields, a
 test name, a command's output. Mark anything unchecked UNVERIFIED; step 1 checks it first.>
 
+## Creates
+
+<Each file a step creates, one backticked path per bullet. `tidy` accepts these paths in this plan
+before they exist; any other missing path fails. Write "none" if no step creates a file.>
+
+## Deletes
+
+<Each file a step deletes (`git rm <path>`), one backticked path per bullet, or "none". `tidy`
+accepts these paths in this plan after they are gone.>
+
 ## Allowed files
 
-<Every file a step may create or change, in backticks. Anything else is a deviation.>
+<Every file a step may create, change or delete, in backticks. A file a command regenerates (the
+OpenAPI document) is listed too, and committed. Anything else is a deviation.>
 
 ## Forbidden
 
@@ -51,9 +67,16 @@ Stop, write what happened under Deviations, and hand back when:
 - a fact above turns out wrong;
 - a file a step names is missing;
 - a test cannot be written as the step specifies;
-- the gate is red twice in a row.
+- the gate is red twice in a row. Clearing a cache the docs name first (`rm -rf mutants`) and
+  rerunning does not count as a red run.
 
 ## Steps
+
+<Writing a Done when line: pytest already runs with `-q`, so don't add another (`-q -q` hides the
+`N passed` line); `tidy` and `spec-evidence` print nothing on success, so end those commands with
+`&& echo ok`; a step whose tests need Postgres puts the variable in the command
+(`TEST_DATABASE_URL=postgresql://... uv run pytest ...`). A Change that edits existing text quotes
+the old text byte for byte, copied from the file, in a ```text block.>
 
 ### Step 1: <short name>
 
@@ -66,7 +89,12 @@ Stop, write what happened under Deviations, and hand back when:
 **Change:** <the exact function, dataclass or module to add or change. For fragile logic (parsing,
 ids, retries, state transitions) give the code itself, with the reason in one clause.>
 
-**Done when:** `uv run pytest <test file>` prints `<N> passed`, 0 failed.
+**Interfaces:** consumes <functions, dataclasses, events it calls or reads>; produces <functions,
+events, dataclasses a later step uses>.
+
+**Done when:** `uv run basedpyright` prints `0 errors, 0 warnings, 0 notes` and `uv run pytest <test file>` prints
+`<N> passed`. pytest does not check types, so a step done on pytest alone leaves the next step a
+red type check.
 
 ### Step 2: <short name>
 
@@ -77,7 +105,17 @@ ids, retries, state transitions) give the code itself, with the reason in one cl
 
 **Change:** <...>
 
-**Done when:** `uv run python -m tools.gate ci` ends with no failed gate.
+**Interfaces:** consumes <...>; produces <...>.
+
+**Done when:** `TEST_DATABASE_URL=<url> uv run python -m tools.gate ci` ends with no failed gate,
+and `rm -rf mutants && TEST_DATABASE_URL=<url> uv run python -m tools.gate mutants origin/main`
+ends with no surviving mutant. A stale `mutants/` folder from an earlier run reports survivors CI
+doesn't, and without the variable database code shows `no tests` (docs/test-quality.md).
+
+## Review focus
+
+<Up to five inputs the tests don't cover that are most likely to bite (the largest amount, an
+empty history, a retry after a conflict, a closed account), so the reviewer knows where to look.>
 
 ## Deviations
 

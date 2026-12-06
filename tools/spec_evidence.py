@@ -1,7 +1,8 @@
 """Every row of an evidence table in `specs/` must name evidence that exists.
 
 In each spec package, a table whose header has an `Evidence` column lists invariants or
-requirements; messages call either a "row". Every row must name at least one piece of evidence in
+requirements, a `Pinned by` column edge cases and a `Check` column non-functional rows; messages
+call any of them a "row". Every row must name at least one piece of evidence in
 backticks: a test, law or class (which must be defined as `def name` or `class name` under src/ or
 tests/) or a path from the repository root (which must exist). A backticked token that is neither
 an identifier nor a path, such as `2^64 - 1`, is prose and names nothing. Every spec must also
@@ -45,6 +46,10 @@ PENDING_SUFFIX = ".pending"
 
 EVIDENCE_TOKEN = re.compile(r"[A-Za-z_]\w*|[\w.-]*/[\w./-]*")
 """A backticked token that names evidence: an identifier, or a path with at least one `/`."""
+
+EVIDENCE_COLUMNS = ("Evidence", "Pinned by", "Check")
+"""Headers of a column that cites evidence: requirements and invariants, edge cases, and
+non-functional rows."""
 
 STATUS_LINE = re.compile(r"^\W*Status:\W*(\w+)", re.MULTILINE)
 """The spec header's status line, such as `- **Status:** approved`."""
@@ -143,7 +148,7 @@ def spec_status(text: str) -> str:
 
 
 def evidence_rows(text: str) -> list[tuple[str, str]]:
-    """Return `(row id, evidence cell)` for each row of a table with an Evidence column."""
+    """Return `(row id, evidence cell)` for each row of a table with an evidence column."""
     rows: list[tuple[str, str]] = []
     column: int | None = None
     for raw in text.splitlines():
@@ -155,7 +160,9 @@ def evidence_rows(text: str) -> list[tuple[str, str]]:
         if all(set(cell) <= set("-: ") for cell in cells):
             continue
         if column is None:
-            column = cells.index("Evidence") if "Evidence" in cells else None
+            column = next(
+                (index for index, cell in enumerate(cells) if cell in EVIDENCE_COLUMNS), None
+            )
         elif column < len(cells):
             rows.append((cells[0].strip("`"), cells[column]))
     return rows

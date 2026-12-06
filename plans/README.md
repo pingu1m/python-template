@@ -11,7 +11,9 @@ Every plan starts with a `Tier:` line ([below](#tier)).
 1. **Goal and issue:** one paragraph and the issue link.
 2. **Relation:** equivalence, same contract, bug fix or new behavior.
 3. **Files and APIs touched:** real paths in this repository. The `tidy` gate fails on a
-   backticked path that doesn't exist.
+   backticked path that doesn't exist. A plan lists the files its own work creates or deletes,
+   one backticked path per bullet, in `## Creates` and `## Deletes` sections; the check skips
+   those paths in that plan only. Every other path in a plan, and every other page, stays strict.
 4. **Steps.**
 5. **Progress:** what is done; update it before a handoff or a context compaction.
 6. **Surprises and discoveries.**
@@ -44,7 +46,17 @@ this plan fixes in advance.
   Each step is at most about 150 diff lines. If the plan does not meet this, the task is not
   a cheap-tier task.
 
+**Re-tier instead of stretching.** When a cheap plan's steps exceed about 150 diff lines, or the
+plan only works by carrying whole files' contents, write `Tier: mid` (or `frontier`) with that
+reason on the `Tier reason:` line, even when cheap was asked for. New behavior is frontier work
+([agent-cost.md](../docs/agent-cost.md#model-routing-default)), and so is replacing the example
+domain in a new project ([repository-setup.md](../docs/repository-setup.md#starting-a-new-project)):
+in a test drive that plan was 20 steps and about 6,700 lines, because the planner wrote every
+file first. Split such work into a frontier or mid plan for the new code and cheap plans for the
+follow-ups that fit.
+
 A `Tier: cheap` plan starts from [_template-cheap.md](_template-cheap.md). The `tidy` gate fails
-one without Allowed files, Stop conditions, or a Done when line in each step
-(`tools/plan_tier.py`). Which tier does which work:
+one without Facts, Allowed files, Forbidden or Stop conditions, or with a step that has no Test
+first line or no Done when line that runs `basedpyright` or the gate (`tools/plan_tier.py`).
+`ruff format` skips `plans/`, so the after-edit hook never rewrites a plan's snippets. Which tier does which work:
 [agent-cost.md](../docs/agent-cost.md#model-routing-default).
