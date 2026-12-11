@@ -14,6 +14,7 @@ Every page says what is **in the template today** and what you **build or config
 | [onboarding.md](onboarding.md) | For a person joining: tools, the gate, approving a spec change, reading the evidence |
 | [verification-stack.md](verification-stack.md) | The guardrail pyramid: every check, what it stops, when it runs, how it is enforced |
 | [functional-patterns.md](functional-patterns.md) | The eight functional techniques that make agent changes checkable, and what enforces each |
+| [domain-modeling.md](domain-modeling.md) | How to model a new domain: text first, slices, types, the three kinds of error, the sandwich, where to stop |
 | [code-quality.md](code-quality.md) | Naming, the Ruff rule groups and why, typing, errors, docstrings, comments, smells and agent smells |
 | [trusted-merge.md](trusted-merge.md) | How most PRs merge on evidence and only a few reach a human: lanes, merge controller, evidence, audits, metrics |
 | [spec-governance.md](spec-governance.md) | Humans own meaning: how specs are written, validated and reviewed, and why the spec is the weak point |
@@ -53,7 +54,7 @@ same rows.
 | 2a | Spec format and governance | [spec-governance.md](spec-governance.md), `specs/`, `specs/_template.md`, `contracts/`, `spec-interview` and `spec-review` skills | Covered: spec-evidence and spec-ears gates; the spec-adequacy gate is documented only; the spec skills have no eval |
 | 2b | Request → spec → plan | [spec-governance.md](spec-governance.md#from-request-to-pr), `.github/ISSUE_TEMPLATE/`, [plans/README.md](../plans/README.md), `write-plan` skill | Covered: issue form, triage table, plan convention with a path check and plan tiers (a completeness check for cheap-tier plans) |
 | 3a | ADRs | [adr/](adr/), `docs/adr/0000-template.md`, `AGENTS.md` (triggers) | Covered: template, triggers, CODEOWNERS; no ADR shape check |
-| 3b | Domain modeling | [functional-patterns.md](functional-patterns.md), `decider-core` skill, [ARCHITECTURE.md](../ARCHITECTURE.md#where-non-event-sourced-code-goes) | Covered |
+| 3b | Domain modeling | [domain-modeling.md](domain-modeling.md), [functional-patterns.md](functional-patterns.md), `decider-core` skill, [ARCHITECTURE.md](../ARCHITECTURE.md#where-non-event-sourced-code-goes) | Covered |
 | 3c | Event-sourcing evolution (versioning, upcasting, snapshots, projections) | [persistence.md](persistence.md#event-versioning-and-upcasters), [functional-patterns.md](functional-patterns.md#event-sourcing-pitfalls-reported-from-production) | Covered: `event_version`, a pure upcaster, an append-only golden corpus, a projection with its checkpoint; no snapshots (streams are short) |
 | 4a | Agent rules, hooks, permissions, skills | `AGENTS.md`, [agent-setup.md](agent-setup.md), [../evals/README.md](../evals/README.md) | Covered; the skill eval runs by hand; `incident-rca`, `spec-interview`, `spec-review` and `write-plan` have no eval; one implementer subagent per tier in `.claude/agents/` |
 | 4b | Parallel agents / worktrees | [agent-setup.md](agent-setup.md#parallel-agents) | Documented only: no overlap check |
