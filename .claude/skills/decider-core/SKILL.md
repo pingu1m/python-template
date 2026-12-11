@@ -9,6 +9,14 @@ The core is checked by machines, not by reading. Keep every change in this shape
 working. The why is in `docs/functional-patterns.md`; the worked example is the bank-account example in
 `src/ledger/core`.
 
+## 0. Model before code
+
+For a new domain or workflow, follow `docs/domain-modeling.md`: write the domain as text (AND = a
+dataclass, OR = a union), cut it into slices (command, view, automation, translation), and check
+every field has an origin and a destination. Make illegal states unrepresentable, but keep
+*unwanted* states that the outside world can produce representable and resolve them in rules. No
+effect libraries, no Reader, no typestate for aggregate state, no `NewType` in the core.
+
 ## 1. Spec first (a human approves this part)
 
 New behavior starts as a spec change, not code.
@@ -28,8 +36,9 @@ include a `replay-matches` invariant or the spec-evidence check fails.
 - **State:** one frozen dataclass per lifecycle stage, joined in a union (`Status = Unopened | Open
   | Closed`). Data lives only in the variant where it is valid (`Open(balance)`, never a `closed:
   bool` next to a balance).
-- **Values:** a frozen dataclass for every quantity, with a range check in `__post_init__` and
-  checked operations that return `X | None`; `NewType` for ids.
+- **Values:** a frozen dataclass for every constrained value, ids included, with its check in
+  `__post_init__` (`Amount`, `CommandId`) and checked operations that return `X | None`. Never
+  `NewType`: it is erased at runtime, so nothing checks it (`tests/core/test_constructors.py`).
 - **Commands and events:** frozen dataclasses joined in unions. Every event carries the id of the
   command that caused it. Give commands, events, statuses and errors distinct names.
 - **Errors:** a frozen dataclass per rejection, each with a `code: ClassVar[str]`, joined in a

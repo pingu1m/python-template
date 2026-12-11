@@ -112,8 +112,9 @@ writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
 - Every domain is event-sourced: state is a fold of events (required; this template is not for CRUD).
 - The core stays pure: `decide(state, command) -> events | error`, `evolve(state, event) -> state |
   error`. Time, ids and randomness come in as arguments.
-- Make wrong states unrepresentable: frozen dataclasses joined in unions, value types with checked
-  operations, `NewType` ids.
+- Make wrong states unrepresentable: frozen dataclasses joined in unions, value types (ids
+  included) that validate in `__post_init__`, never `NewType` in the core.
+  How to model a new domain: [docs/domain-modeling.md](docs/domain-modeling.md).
 - Business outcomes are returned values with stable codes, never exceptions. No bare or broad
   `except`; catch the specific error at the boundary that expects it.
 - Parse untrusted input at the edge with Pydantic in strict mode (`src/ledger/cli.py`); the core

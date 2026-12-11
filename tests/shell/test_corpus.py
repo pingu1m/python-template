@@ -109,7 +109,7 @@ def test_the_corpus_replays_to_its_expected_state(path: Path) -> None:
     expected = EXPECTED[path.name]
     assert status_name(account) == expected.status
     assert account.balance().minor_units == expected.balance
-    assert sorted(account.applied) == expected.applied
+    assert sorted(command.number for command in account.applied) == expected.applied
     summary = catch_up(AccountSummary(), log)
     totals = expected.summary
     assert summary == AccountSummary(
