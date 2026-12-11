@@ -112,7 +112,7 @@ def run(lines: Iterable[str], store: EventStore) -> Iterator[str]:
         if isinstance(command, str):
             yield json.dumps({"invalid": command})
         else:
-            yield json.dumps({"id": command.id, "outcome": _render(handle(store, command))})
+            yield json.dumps({"id": command.id.number, "outcome": _render(handle(store, command))})
 
 
 def _render(result: HandleResult) -> str:

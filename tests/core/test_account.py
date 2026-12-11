@@ -51,15 +51,25 @@ def open_with(balance: int) -> Account:
 
 
 def test_amounts_outside_the_range_cannot_be_built() -> None:
-    with pytest.raises(ValueError, match="out of range"):
+    with pytest.raises(ValueError, match="^amount out of range"):
         _ = Amount(-1)
-    with pytest.raises(ValueError, match="out of range"):
+    with pytest.raises(ValueError, match="^amount out of range"):
         _ = Amount(MAX_MINOR_UNITS + 1)
 
 
 def test_a_bool_is_not_an_amount() -> None:
-    with pytest.raises(TypeError, match="must be an int, not bool"):
+    with pytest.raises(TypeError, match="^amount must be an int, not bool"):
         _ = Amount(minor_units=True)
+
+
+def test_command_ids_outside_the_range_cannot_be_built() -> None:
+    with pytest.raises(ValueError, match="^command id out of range"):
+        _ = CommandId(-1)
+    with pytest.raises(ValueError, match="^command id out of range"):
+        _ = CommandId(MAX_MINOR_UNITS + 1)
+    with pytest.raises(TypeError, match="^command id must be an int, not bool"):
+        _ = CommandId(number=True)
+    assert str(CommandId(MAX_MINOR_UNITS)) == str(MAX_MINOR_UNITS)
 
 
 def test_amount_arithmetic_is_checked() -> None:

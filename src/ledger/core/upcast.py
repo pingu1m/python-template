@@ -52,13 +52,13 @@ def encode(event: Event) -> StoredEvent:
     """Write `event` as the current version of its stored form."""
     match event:
         case AccountOpened(at):
-            return _current("AccountOpened", {"at": at})
+            return _current("AccountOpened", {"at": at.number})
         case Deposited(at, amount):
-            return _current("Deposited", {"at": at, "amount": amount.minor_units})
+            return _current("Deposited", {"at": at.number, "amount": amount.minor_units})
         case Withdrew(at, amount):
-            return _current("Withdrew", {"at": at, "amount": amount.minor_units})
+            return _current("Withdrew", {"at": at.number, "amount": amount.minor_units})
         case AccountClosed(at):
-            return _current("AccountClosed", {"at": at})
+            return _current("AccountClosed", {"at": at.number})
 
 
 def upcast(stored: StoredEvent) -> Event | UnreadableEvent:
