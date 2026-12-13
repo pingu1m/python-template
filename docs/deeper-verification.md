@@ -129,7 +129,7 @@ Prove a rule only when every answer is yes:
 - An error is costly: money, security, data loss.
 - The core is small and isolated: pure, no I/O, a few hundred lines.
 
-If any answer is no, use tests, observability, feature flags and fast rollback instead. The
+If any answer is no, use tests, observability and fast rollback instead. The
 article's good fits are kernels, compilers, crypto, decoders, parsers and money contracts; a
 business rule that changes in three months is not one.
 
