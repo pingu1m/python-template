@@ -4,7 +4,7 @@
 (`.github/workflows/verify-main.yml` moves `verified`). **A deploy must use the `verified` branch,
 never `main`.** **Not built, the next step in this order:** release versioning, a deploy target and
 `deploy.yml`, canary and rollback, deploy events, previews. Feature flags are not built on purpose:
-no flag exists yet, and the rules below apply from the first one. Merge on evidence, release
+agents add one only when the owner asks, and the rules below apply from the first one. Merge on evidence, release
 separately: that principle is in [trusted-merge.md](trusted-merge.md#after-merge).
 
 ## What the evidence says
@@ -88,6 +88,10 @@ any merge: fix forward with the next PR or revert. Never move `verified` by hand
   environments).
 
 ## Feature flags
+
+**Default: no flags.** Agents add one only when the owner explicitly asks
+([AGENTS.md](../AGENTS.md#write-code-like-this)); a small change that can be reverted comes
+first. When the owner asks for one, these rules apply from the first flag.
 
 Knight Capital reused an old flag name, deployed to 7 of 8 servers, and lost more than $460 million
 in about 45 minutes (official: SEC order). Uber built a tool to delete about 2,000 stale flags
