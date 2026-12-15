@@ -89,6 +89,20 @@ protected path has both an `Edit(...)` and a `Write(...)` entry. Permissions:
 Hooks only apply to Claude Code; for other agents, CI is the gate. The sandbox, token and
 headless-run rules are in [security.md](security.md#the-controls).
 
+## Keeping guides in sync
+
+Before committing, run `/update-docs` for changes to OpenAPI contracts,
+database migrations and storage code, telemetry,
+`ops/slo.yaml` or `Dockerfile`. The [skill](../.claude/skills/update-docs/SKILL.md)
+explains how to check each guide. Adapt the path rules in
+[`before-stop.sh`](../.claude/hooks/before-stop.sh) when moving files in a generated project.
+
+The Claude Stop hook checks the current worktree against HEAD, including staged edits and
+non-ignored new files. It names missing guides alongside fast gate failures and uses the same
+retry limit. A changed guide still needs review for accuracy. This check sees all pending edits
+in the checkout, including other people's edits, and cannot catch changes already committed.
+It runs locally when Claude hooks are enabled. It does not install a Git hook or run in CI.
+
 ## Parallel agents
 
 - **Three to five agents per person**, one git worktree each (official: Claude Code's agent-teams
