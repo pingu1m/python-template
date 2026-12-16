@@ -190,7 +190,9 @@ def test_the_settings_register_the_bash_guard_and_deny_the_easy_skips() -> None:
 def test_stop_requires_persistence_notes_for_a_staged_migration(sandbox: Sandbox) -> None:
     root = sandbox.main
     (root / "migrations").mkdir()
-    _ = (root / "migrations" / "202612161200_notes.sql").write_text("CREATE TABLE notes (id INT);\n")
+    _ = (root / "migrations" / "202612161200_notes.sql").write_text(
+        "CREATE TABLE notes (id INT);\n"
+    )
     _git(root, "add", "migrations/202612161200_notes.sql")
     payload = {"session_id": "docs", "cwd": str(root)}
     result = sandbox.run("before-stop.sh", payload)
