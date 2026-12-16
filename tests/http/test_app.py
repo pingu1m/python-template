@@ -379,3 +379,13 @@ def test_postgres_backs_the_api(database_url: str) -> None:
         assert isinstance(store, PgEventStore)
         assert store.load() == (AccountOpened(CommandId(1)),)
     assert client.get("/accounts/account-1").json()["version"] == 1
+
+
+def test_version_reports_the_build_deploy_named(client: TestClient) -> None:
+    assert client.get("/version").json() == {"commit": "unknown", "tag": ""}
+    deployed = TestClient(app_from_environment({"LEDGER_COMMIT": "a" * 40, "LEDGER_TAG": "v1.2.3"}))
+    assert deployed.get("/version").json() == {"commit": "a" * 40, "tag": "v1.2.3"}
+    assert TestClient(app_from_environment({"LEDGER_COMMIT": ""})).get("/version").json() == {
+        "commit": "unknown",
+        "tag": "",
+    }
