@@ -3,7 +3,7 @@
 This template uses eight functional programming techniques. Each one turns a kind of agent mistake
 into something a machine catches: the type checker, a lint, an architecture contract, a property, a
 contract scenario or a symbolic search. Keep them when you replace the bank-account example with your own
-domain.
+domain; [domain-modeling.md](domain-modeling.md) is how to model that domain and where to stop.
 
 Python enforces less than Rust by construction: nothing stops a determined `object.__setattr__` on
 a frozen dataclass, and imports can be dynamic. So each technique below names the check that holds
@@ -131,12 +131,14 @@ might miss.
   `int`, so `Amount(True)` would pass the range check and print as `True`.
 - The check lives in `__post_init__`, and `dataclasses.replace` builds its copy through `__init__`,
   so the check runs again on every update, not only on first construction.
-- `CommandId` is a `NewType`, so the type checker rejects an amount where an id belongs.
+- `CommandId` is a class with the same range check, so the type checker rejects an amount where an
+  id belongs and no id outside the range the stored format reads back can be built.
 
-**Ids get `NewType`; quantities get a class.** A `NewType` is checked statically only (at runtime
-it returns its argument unchanged) and its arithmetic returns the base type: `Cents(5) - Cents(9)`
-is the `int` `-4`. That is harmless for an id, which has no arithmetic, and wrong for money, which
-needs a range and checked operations. Use integer minor units for fixed-currency amounts; use
+**Constrained values get a class, never a `NewType`.** A `NewType` is checked statically only (at
+runtime it returns its argument unchanged) and its arithmetic returns the base type: `Cents(5) -
+Cents(9)` is the `int` `-4`. It is a name, not a proof (King, *Names are not type safety*), so
+`tests/core/test_constructors.py` keeps it, and the `object.__setattr__` and `__new__` tricks that
+skip a constructor, out of the core. Use integer minor units for fixed-currency amounts; use
 `Decimal` with an explicit quantum when amounts need sub-unit precision. (The money choice is
 design reasoning, not a research result.)
 
@@ -199,7 +201,7 @@ and before an agent stops (`.claude/hooks/`), and in CI.
 | 1. Pure core | Import Linter forbids the shell, Pydantic, dynamic loaders (`importlib`, `builtins`) and I/O, clock, randomness, OS and network modules in `ledger.core`; `test_purity.py` rejects a bare `__import__`/`exec`/`eval`/`compile`; tidy fails if that contract is removed |
 | 2. Event sourcing | spec-evidence requires a `replay-matches` invariant, backed by a real test, in every spec package |
 | 3. Illegal states unrepresentable | basedpyright `reportMatchNotExhaustive`; `@final` variants; frozen dataclasses (a discipline Python doesn't fully enforce); type design is judged when the spec is approved |
-| 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the type and range checks fail loudly, on `replace` too; `NewType` ids |
+| 4. Value types, checked arithmetic | `Amount` has no arithmetic operators, so the type checker rejects raw `+`/`-`; the type and range checks fail loudly, on `replace` too; `CommandId` checks its range; `test_constructors.py` bans `NewType`, `object.__setattr__` and `__new__` in the core |
 | 5. Errors as values | union return types the checker forces callers to narrow; `BLE001`/`E722` ban broad `except`; contract scenarios pin the codes |
 | 6. Total functions | exhaustive `match`; `evolve` tests for impossible events; laws over every status and command kind |
 | 7. Laws as properties | spec-evidence: every invariant names a test or law that exists; Hypothesis in the gate; CrossHair in CI; mutation testing on PRs checks the tests notice breakage |
@@ -224,8 +226,13 @@ Add these when a project needs them.
   `SendPayment` or `ScheduleRetry`, and the shell interprets them. The example only returns events.
 - **Injected facts:** time, exchange rates and authorization decisions passed in as arguments
   rather than read by the core. The example doesn't need any yet.
-- **Typestate** for protocol order, with generic classes (`Connection[Unauthenticated]` →
-  `Connection[Authenticated]`).
+- **Typestate** for protocol order in the shell, with generic classes (`Connection[Unauthenticated]`
+  → `Connection[Authenticated]`). Never for aggregate state, which is rebuilt from events at
+  runtime and stays a union ([domain-modeling.md](domain-modeling.md#2-choosing-types)).
+- **Process managers and sagas** for workflows across aggregates or waiting on the outside world:
+  a saga maps events to commands and compensations; a process manager is another decider with its
+  own stream, idempotent by causation id, with a timeout event for a step that never completes
+  ([domain-modeling.md](domain-modeling.md#6-not-in-the-template-yet-process-managers-and-sagas)).
 - **Relational checks between old and new code** for refactors that claim to change nothing: run
   both versions on the same generated inputs and compare (`crosshair diffbehavior` does this
   symbolically).

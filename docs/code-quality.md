@@ -80,9 +80,9 @@ value = compute()  # noqa: PLR2004 -- the protocol fixes this port
   Pyrefly).
 - Strict everywhere, tests and tools included. A legacy codebase would ratchet towards this
   (Dify's real numbers were 46% coverage; see the ratchet below); a template starts at 100%.
-- Model data with `@final` frozen, slotted dataclasses joined in unions; `NewType` for ids; a class
-  with checked operations for quantities; `ClassVar` for per-class constants; `Final` for module
-  constants. Use `match` with one `case` per variant; the checker fails a missing one. Why each,
+- Model data with `@final` frozen, slotted dataclasses joined in unions; a validating class for
+  ids, and one with checked operations for quantities; `ClassVar` for per-class constants; `Final`
+  for module constants. Use `match` with one `case` per variant; the checker fails a missing one. Why each,
   and how the checkers compare: [functional-patterns.md](functional-patterns.md) §3 and §4.
 - The core uses the standard library's dataclasses, not attrs, msgspec or Pydantic: they need no
   dependency, every checker understands them, and `__post_init__` checks re-run on

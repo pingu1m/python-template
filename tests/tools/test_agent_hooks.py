@@ -185,3 +185,20 @@ def test_the_settings_register_the_bash_guard_and_deny_the_easy_skips() -> None:
     assert entry == {"matcher": "Bash", "hooks": [{"type": "command", "command": guard}]}
     deny = cast("list[str]", settings["permissions"]["deny"])
     assert {"Bash(git commit -n:*)", "Bash(git push --no-verify:*)"} <= set(deny)
+
+
+def test_stop_requires_persistence_notes_for_a_staged_migration(sandbox: Sandbox) -> None:
+    root = sandbox.main
+    (root / "migrations").mkdir()
+    _ = (root / "migrations" / "202612161200_notes.sql").write_text(
+        "CREATE TABLE notes (id INT);\n"
+    )
+    _git(root, "add", "migrations/202612161200_notes.sql")
+    payload = {"session_id": "docs", "cwd": str(root)}
+    result = sandbox.run("before-stop.sh", payload)
+    assert result.returncode == 2
+    assert "docs/persistence.md" in result.stderr
+    assert "update-docs" in result.stderr
+    (root / "docs").mkdir()
+    _ = (root / "docs" / "persistence.md").write_text("The notes table stores IDs.\n")
+    assert sandbox.run("before-stop.sh", payload).returncode == 0

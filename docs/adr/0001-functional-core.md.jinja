@@ -19,7 +19,7 @@ work than it does in the Rust template.
 2. **Imperative shell.** `src/ledger/shell` owns every effect behind `Protocol`s, so tests and
    simulations run the real logic with in-memory backends.
 3. **Types make wrong states unrepresentable:** frozen dataclasses joined in unions, checked value
-   types, `NewType` ids; basedpyright in `recommended` mode with no `Any` and exhaustive `match`.
+   types, checked id types; basedpyright in `recommended` mode with no `Any` and exhaustive `match`.
 4. **Errors are values** with stable codes; the boundary parses input strictly (Pydantic).
 5. **Human-owned intent.** `specs/` holds approved specifications and `contracts/` holds executable
    acceptance scenarios, shared with the Rust template. Agents read both and never change them
