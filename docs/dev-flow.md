@@ -66,18 +66,26 @@ project = "python-template"
 roles = ["server"]
 
 [server]
-runtime = "launchd"        # process | launchd | systemd
+runtime = "launchd"        # process | launchd | systemd | compose
 port = 18082
 health_url = "http://127.0.0.1:18082/accounts/health-probe"
-version_url = ""           # when set, its body must name the deployed commit
+version_url = "http://127.0.0.1:18082/version"   # must name the deployed commit
 health_timeout = 30
 data_dir = ""              # backed up before every deploy
 cofre_keys = []            # e.g. ["LEDGER_DATABASE_URL"]
 ```
 
-The health URL reads an account nobody opened, which answers `200` with status `unopened`, in
-memory or on PostgreSQL. `runtime` is how the role runs: `launchd` (a macOS user agent,
-`dev.<project>.<role>`), `systemd` (a Linux user unit, `<project>-<role>.service`) or `process` (a
+The health URL reads an account nobody opened, which answers `200` with status `unopened`, in memory
+or on PostgreSQL. The health check needs `health_url` to answer 2xx and `version_url`, the service's
+`GET /version`, to name the commit `just deploy` built: deploy passes it as `LEDGER_COMMIT` and
+`LEDGER_TAG` (`RELEASE_COMMIT` and `RELEASE_TAG` in `scripts/dev/project.sh`), so an old process
+still answering counts as unhealthy and is rolled back.
+
+`runtime` is how the role runs: `launchd` (a macOS user agent, `dev.<project>.<role>`), `systemd` (a
+Linux user unit, `<project>-<role>.service`), `compose` (a docker compose project `<project>-<role>`
+running the image `just deploy` builds from the `Dockerfile` as `<project>-<role>:<tag>`, published
+on `127.0.0.1:<port>`, `data_dir` mounted at `/data`, cofre keys passed through; the image id is
+kept with the release's checksums and checked before a swap or a rollback) or `process` (a
 background process with a pid file, for a quick test; it does not survive a reboot). Releases,
 backups, receipts, logs and the `current-<role>` and `previous-<role>` links live in
 `~/.local/share/<project>/`. A release is self-contained: its `venv` uses the Python that uv
