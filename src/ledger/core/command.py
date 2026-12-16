@@ -1,12 +1,31 @@
 """Commands: requests to change an account."""
 
 from dataclasses import dataclass
-from typing import NewType, final
+from typing import final, override
 
-from ledger.core.money import Amount
+from ledger.core.money import Amount, require_unsigned64
 
-CommandId = NewType("CommandId", int)
-"""A client-chosen idempotency key. Ids are unique per account but need not arrive in order."""
+
+@final
+@dataclass(frozen=True, slots=True, order=True)
+class CommandId:
+    """A client-chosen idempotency key: unique per account, but need not arrive in order.
+
+    The range is `0..=MAX_MINOR_UNITS` (Rust's `u64`), the ids the stored format reads back.
+
+    Raises:
+        TypeError: when `number` is not exactly an `int`.
+        ValueError: when `number` is outside `0..=MAX_MINOR_UNITS`.
+    """
+
+    number: int
+
+    def __post_init__(self) -> None:
+        require_unsigned64(self.number, "command id")
+
+    @override
+    def __str__(self) -> str:
+        return str(self.number)
 
 
 @final
