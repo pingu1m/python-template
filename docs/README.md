@@ -26,6 +26,8 @@ Every page says what is **in the template today** and what you **build or config
 | [security.md](security.md) | The agent threat model, the Rule of Two, secrets and supply-chain controls |
 | [agent-cost.md](agent-cost.md) | What an agent PR costs, the budgets, the caps and model routing |
 | [team.md](team.md) | Roles, ownership, review capacity, on-call and keeping your skills |
+| [dev-flow.md](dev-flow.md) | The `just` commands every project shares: lint-fast, test (the stamp), test-slow, review, release, deploy with health check and automatic rollback, status, logs, rollback, host init; exit codes and the host profile |
+| `docs/prototype-flow.md` (projects made with `delivery` prototype; here, the reference) | The prototype flow: no external CI, the author reviews their own change, the dev build and the deployed build each used once for real; when to leave it |
 | [release.md](release.md) | Release and deploy: the container image and the verified watermark (built); versioning, flags, canary and rollback (not built) |
 | [persistence.md](persistence.md) | The PostgreSQL event store, event versioning, the golden corpus, projections and migrations (built); backups (not built) |
 | [operations.md](operations.md) | Telemetry, error codes, paging, runbooks, ops agents and the error-budget freeze |
@@ -65,7 +67,7 @@ same rows.
 | 8b | SBOM, signing, provenance | [verification-stack.md](verification-stack.md#the-evidence-file), [release.md](release.md#packaging) | Covered: signed evidence (SLSA Build L2) and a signed CycloneDX SBOM per run |
 | 8c | Secrets scanning | [security.md](security.md#the-controls), [repository-setup.md](repository-setup.md#checklist-for-a-new-project) | Covered: gitleaks in CI; push protection is a repository setting |
 | 8d | Prompt injection / agent tool risk | [security.md](security.md) | Covered: threat model, lane-D agent config, invisible-character check, zizmor; the sandbox is set up per machine |
-| 9 | Release and deploy | [release.md](release.md) | Covered: a non-root image with provenance and SBOM (`package`), the `verified` watermark (`verify-main.yml`); no versioning, flags or deploy target |
+| 9 | Release and deploy | [release.md](release.md), [dev-flow.md](dev-flow.md) | Covered: `just release` and `just deploy` (a `vX.Y.Z` tag, per-host deploy, health check, automatic rollback), a non-root image with provenance and SBOM (`package`), the `verified` watermark (`verify-main.yml`); no flags or canary |
 | 10 | Persistence and data | [persistence.md](persistence.md) | Covered: PostgreSQL store, append-only migrations linted by squawk, store laws in `store-integration`; backups and the restore drill are documented only |
 | 11 | Observability and operations | [operations.md](operations.md), [slo.md](slo.md), [postmortem-template.md](postmortem-template.md), `incident-rca` skill | Covered: OpenTelemetry and JSON logs in the shell, the error-code test, `replay-check` in the gate, `ops/slo.yaml`; no alerts or scheduled replay check |
 | 12a | CI time and compute cost | [ci-budget.md](ci-budget.md) | Covered |
