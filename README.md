@@ -81,7 +81,11 @@ CI budget, Python's proof boundary, agent setup, and the research behind it.
 
    [docs/template-sync.md](docs/template-sync.md#creating-a-project) says why the SSH URL and
    `--vcs-ref HEAD` (no release is tagged yet). Copier fills in `.github/CODEOWNERS` and writes a
-   short project README.
+   short project README. Its `delivery` question picks how changes ship: `prototype` (the
+   default) has no external CI; `just test` runs the gate on a clean commit and `just release`
+   ships it ([docs/dev-flow.md](docs/dev-flow.md), [docs/prototype-flow.md](docs/prototype-flow.md)).
+   `gated` keeps CI, pull requests and review; switch once real users, money or a second person
+   depend on the project.
 2. Rename the package in one command, `uv run python -m tools.rename_package <name>`, then replace
    the bank-account example with your domain in a spec PR (spec at `Status: draft`) and an implementation PR,
    keeping the shape: pure `decide`/`evolve` in `core`, effects in `shell`, a spec in `specs/`,

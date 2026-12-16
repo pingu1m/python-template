@@ -18,6 +18,7 @@ uv run python -m tools.gate --help        # the single checks: tidy, spec-eviden
 ```
 
 The gate takes a few seconds. Run it once per feature or milestone; the hooks cover each edit.
+The `just` commands that test, ship, deploy and roll back: [docs/dev-flow.md](docs/dev-flow.md).
 Policies: [skills](docs/agent-setup.md#skills), [delivery metrics](docs/delivery-metrics.md),
 [security](docs/security.md), [agent cost](docs/agent-cost.md).
 
@@ -124,6 +125,10 @@ writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
 - Before writing a function, search for one that already does it and reuse it; agents measurably
   re-implement existing logic.
 - Don't refactor code the task doesn't need; keep the diff to the change you were asked for.
+- No feature flags. Don't add a flag, toggle or on/off switch for new behavior (runtime,
+  config, environment variable or build-time) unless the owner explicitly asks for one. Ship
+  the change itself, small and tested, and roll back by reverting. If you think a flag is
+  needed, say why and ask.
 - When a check fails, fix the code, never delete the behavior that triggered it. After a fix turns
   the gate green, reread the diff for removed behavior.
 - Size limits are prompts to look, not targets. Extract a function only when it has a real name

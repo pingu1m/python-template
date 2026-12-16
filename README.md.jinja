@@ -12,11 +12,25 @@ Until the example domain is replaced, the code is the template's example (bank a
 
 ## Setting it up
 
+{% if delivery == 'prototype' %}
+This project ships as a prototype: no external CI, the author reviews their own change, and the
+dev build and the deployed build are each used once for real
+([docs/prototype-flow.md](docs/prototype-flow.md)). `just test` (the gate on a clean commit) is
+the only gate.
+
+1. Rename the package: `uv run python -m tools.rename_package <name>`, then `uv lock`,
+   `uv run ruff format .` and the gate, as one commit.
+2. Write your spec with `Status: draft` and commit it first; then replace the example domain and
+   set the spec to `approved`.
+3. Describe each machine that runs it with `just host init`, then ship with `just test` and
+   `just release` ([docs/dev-flow.md](docs/dev-flow.md)).
+{% else %}
 1. Rename the package: `uv run python -m tools.rename_package <name>`, then `uv lock`,
    `uv run ruff format .` and the gate, as one PR.
 2. Write your spec with `Status: draft` and merge it as a spec PR; then replace the example
    domain and set the spec to `approved` in the implementation PR.
 3. Configure GitHub.
+{% endif %}
 
 Every step, and every file the example domain lives in:
 [docs/repository-setup.md](docs/repository-setup.md#starting-a-new-project).
@@ -27,6 +41,8 @@ Every step, and every file the example domain lives in:
 uv sync --locked                                   # Python 3.14 and every pinned tool
 just hooks                                         # once per clone: git hooks (humans only)
 uv run python -m tools.gate ci                     # every gate; stop at the first failure
+just test                                          # the gate on a clean commit; stamps it
+just release                                       # ship the tested commit: push, tag, deploy
 uv run python -m tools.gate evidence               # every gate; write target/evidence/evidence.json
 uv run --group mutation python -m tools.gate mutants origin/main   # mutation-test what changed
 TEST_DATABASE_URL=postgresql://user:password@localhost:5432/db uv run pytest   # with Postgres
@@ -35,6 +51,11 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/db uv run pytest   #
 ## Where things are
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the codemap and the layers.
+- [docs/dev-flow.md](docs/dev-flow.md): the `just` commands that test, ship, deploy and roll back.
+{% if delivery == 'prototype' %}
+- [docs/prototype-flow.md](docs/prototype-flow.md): how a change ships here, and when to leave
+  the prototype flow.
+{% endif %}
 - [docs/README.md](docs/README.md): the engineering manual (verification, merging on evidence,
   spec governance, CI budget, release).
 - `specs/`: the approved meaning of the system; `contracts/`: its executable examples.

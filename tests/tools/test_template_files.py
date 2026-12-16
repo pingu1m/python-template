@@ -28,6 +28,8 @@ SETTINGS = ".claude/settings.json"
 """The agent permissions; its plain copy also guards `copier.yml`, which no project has."""
 
 TWINS = (
+    "AGENTS.md",
+    "justfile",
     CODEOWNERS,
     SETTINGS,
     ".github/workflows/ci.yml",
@@ -45,11 +47,15 @@ TEMPLATE_ANSWERS: dict[str, str | bool] = {
     "project_name": "python-template",
     "owner": "pingu1m",
     "formal_model": True,
+    "delivery": "gated",
 }
 """The answers this repository's plain files are written with; `owner` has no default in Copier."""
 
 WITHOUT_THE_MODEL = {**TEMPLATE_ANSWERS, "formal_model": False}
-"""The default project: no Lean model."""
+"""A gated project without the Lean model."""
+
+DEFAULT_PROJECT = {**WITHOUT_THE_MODEL, "delivery": "prototype"}
+"""The default project: no Lean model, shipped as a prototype (docs/dev-flow.md)."""
 
 TEMPLATE_ONLY = "# Template only:"
 """The comment opening the last block of the plain CODEOWNERS: paths no project has."""
@@ -66,7 +72,7 @@ FORMAL_MODEL_PATHS = (
 PROJECT_README = "README.md.jinja"
 """The README Copier writes into a new project in place of this repository's `README.md`."""
 
-BLOCK_TAG = re.compile(r"\{% (raw|endraw|if not \w+|if \w+|else|endif) %\}")
+BLOCK_TAG = re.compile(r"\{% (raw|endraw|if not \w+|if \w+ [!=]= '\w+'|if \w+|else|endif) %\}")
 """The Jinja block tags the twins use; any other tag fails the render."""
 
 VARIABLE = re.compile(r"\{\{ (\w+) \}\}")
@@ -90,23 +96,41 @@ def default_answers(copier_yml: str) -> dict[str, str]:
 
 
 def excluded(copier_yml: str) -> tuple[list[str], list[str]]:
-    """The `_exclude` entries: those always left out, and those left out without `formal_model`."""
-    entries = copier_yml.split("\n_exclude:\n", 1)[1].split("\n\n", 1)[0]
+    """The `_exclude` entries: those always left out, and those left out without `formal_model`.
+
+    The entries that depend on `delivery` are in neither list (see `excluded_by_delivery`).
+    """
     always: list[str] = []
     without_the_model: list[str] = []
-    for line in entries.splitlines():
-        entry = line.removeprefix("  - ").strip('"')
+    for entry in _exclude_entries(copier_yml):
         if match := re.fullmatch(r"\{% if not formal_model %\}(.+)\{% endif %\}", entry):
             without_the_model.append(match.group(1))
-        else:
+        elif not entry.startswith("{% if delivery "):
             always.append(entry)
     return always, without_the_model
+
+
+def excluded_by_delivery(copier_yml: str) -> dict[str, list[str]]:
+    """The `_exclude` entries left out of a `prototype` project and of a `gated` one."""
+    left_out: dict[str, list[str]] = {"prototype": [], "gated": []}
+    for entry in _exclude_entries(copier_yml):
+        if match := re.fullmatch(
+            r"\{% if delivery ([!=]=) 'prototype' %\}(.+)\{% endif %\}", entry
+        ):
+            left_out["prototype" if match.group(1) == "==" else "gated"].append(match.group(2))
+    return left_out
+
+
+def _exclude_entries(copier_yml: str) -> list[str]:
+    entries = copier_yml.split("\n_exclude:\n", 1)[1].split("\n\n", 1)[0]
+    return [line.removeprefix("  - ").strip('"') for line in entries.splitlines()]
 
 
 def render(template: str, answers: dict[str, str | bool]) -> str:
     """Render the Jinja subset the twins use, as Copier does with `trim_blocks` and `lstrip_blocks`.
 
-    Supported: `{{ name }}`, `{% if name %}`, `{% if not name %}`, `{% else %}`, `{% endif %}`,
+    Supported: `{{ name }}`, `{% if name %}`, `{% if not name %}`, `{% if name == 'value' %}`,
+    `{% if name != 'value' %}`, `{% else %}`, `{% endif %}`,
     and `{% raw %}` ... `{% endraw %}`. A block tag alone on its line leaves no line behind,
     except `{% raw %}`, whose newline Jinja keeps: start the raw text on the tag's own line.
     """
@@ -145,6 +169,9 @@ def _next_state(
         conditions[-1] = not conditions[-1]
     elif tag == "endif":
         _ = conditions.pop()
+    elif match := re.fullmatch(r"if (\w+) ([!=]=) '(\w+)'", tag):
+        name, operator, value = match.groups()
+        conditions.append((answers[name] == value) == (operator == "=="))
     else:
         name = tag.split()[-1]
         conditions.append(bool(answers[name]) != tag.startswith("if not "))
@@ -172,12 +199,15 @@ def test_the_questions_and_their_defaults() -> None:
     assert default_answers(copier_yml) == {
         "project_name": "python-template",
         "formal_model": "false",
+        "delivery": "prototype",
     }
     owner = copier_yml.split("\nowner:\n", 1)[1]
     assert "  validator: " in owner
     formal_model = copier_yml.split("\nformal_model:\n", 1)[1]
     assert "  type: bool\n" in formal_model
     assert "docs/deeper-verification.md#should-this-be-proved" in formal_model
+    delivery = copier_yml.split("\ndelivery:\n", 1)[1]
+    assert "  choices: [gated, prototype]\n" in delivery
 
 
 @pytest.mark.parametrize("plain", TWINS)
@@ -293,3 +323,23 @@ def domain_noun_lines(name: str) -> list[str]:
 
 def test_prose_calls_the_example_by_its_domain_not_the_package_name() -> None:
     assert domain_noun_lines(rename_package.CURRENT_NAME) == []
+
+
+def test_copier_leaves_out_what_the_delivery_answer_does_not_use() -> None:
+    left_out = excluded_by_delivery((ROOT / "copier.yml").read_text())
+    assert left_out == {
+        "prototype": list(tidy.PROTOTYPE_PATHS),
+        "gated": list(tidy.GATED_PATHS),
+    }
+    assert all((ROOT / path).exists() for paths in left_out.values() for path in paths)
+
+
+@pytest.mark.parametrize("twin", [PROJECT_README, "AGENTS.md.jinja"])
+def test_a_prototype_project_is_told_how_it_ships(twin: str) -> None:
+    template = (ROOT / twin).read_text()
+    prototype = render(template, DEFAULT_PROJECT)
+    gated = render(template, WITHOUT_THE_MODEL)
+    assert "docs/prototype-flow.md" in prototype
+    assert "docs/prototype-flow.md" not in gated
+    assert "docs/dev-flow.md" in prototype
+    assert [path for path in tidy.PROTOTYPE_PATHS if path in prototype] == []
