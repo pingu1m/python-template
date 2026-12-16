@@ -67,6 +67,15 @@ class AccountView(BaseModel):
     version: int = Field(ge=0, description="How many events the account's stream holds.")
 
 
+class VersionView(BaseModel):
+    """The build this service runs: the commit it was built from and, for a release, its tag."""
+
+    model_config: ClassVar[ConfigDict] = _STRICT
+
+    commit: str = Field(description="The full commit id, or `unknown` when nobody set it.")
+    tag: str = Field(description="The release tag, such as `v1.2.3`, or empty outside a release.")
+
+
 class ErrorBody(BaseModel):
     """Why a request was refused or failed. `code` is stable; `message` is for people."""
 

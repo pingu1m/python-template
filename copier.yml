@@ -9,12 +9,14 @@ _answers_file: .copier-answers.yml
 _envops:
   trim_blocks: true
   lstrip_blocks: true
-# Files with a `.jinja` twin (README.md, .github/CODEOWNERS, .claude/settings.json,
-# .github/workflows/ci.yml, specs/ledger.md, docs/deeper-verification.md,
+# Files with a `.jinja` twin (README.md, AGENTS.md, justfile, .github/CODEOWNERS,
+# .claude/settings.json, .github/workflows/ci.yml, specs/ledger.md, docs/deeper-verification.md,
 # docs/adr/0001-functional-core.md, verification/TRUSTED-BASE.md): Copier writes the rendered twin
 # and skips the plain file. Never list them here, or the project gets neither. A test
 # keeps each twin in step with its plain file (tests/tools/test_template_files.py); tidy checks the
-# project README. The Lean model and everything that only it uses ship with `formal_model` only.
+# project README. The Lean model and everything that only it uses ship with `formal_model` only; a
+# `delivery` prototype project gets no workflows and no pull-request form, a gated one no
+# prototype-flow page (the delivery paths match `PROTOTYPE_PATHS` and `GATED_PATHS` in tools/tidy.py).
 _exclude:
   - copier.yml
   - .git
@@ -24,6 +26,9 @@ _exclude:
   - "{% if not formal_model %}verification/check-axioms.sh{% endif %}"
   - "{% if not formal_model %}verification/README.md{% endif %}"
   - "{% if not formal_model %}tests/core/test_lean_oracle.py{% endif %}"
+  - "{% if delivery == 'prototype' %}.github/workflows{% endif %}"
+  - "{% if delivery == 'prototype' %}.github/pull_request_template.md{% endif %}"
+  - "{% if delivery != 'prototype' %}docs/prototype-flow.md{% endif %}"
 
 project_name:
   type: str
@@ -47,3 +52,17 @@ formal_model:
     objective, slow-changing spec where a mistake is expensive (money, parsers, crypto). See
     docs/deeper-verification.md#should-this-be-proved
   default: false
+
+# Prototype by default (the dev-flow standard, docs/dev-flow.md): no external CI, the author
+# reviews their own change, `just test` stamps the commit and `just release` ships it, and two real
+# runs (the dev build, then the deployed one) prove it (docs/prototype-flow.md in the template).
+# Gated keeps CI, pull requests and review before merge, as this repository does.
+delivery:
+  type: str
+  default: prototype
+  choices: [gated, prototype]
+  help: >-
+    How changes ship. prototype (the default): no external CI; `just test` on a clean commit, the
+    author's own review against the definition of done, `just release`, then the dev build and the
+    deployed build each used once for real. gated: GitHub CI, pull requests and review before
+    merge. See docs/template-sync.md#what-is-templated
