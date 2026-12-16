@@ -37,6 +37,8 @@ the bank-account HTTP service (`src/ledger/http`, run by uvicorn with
   moved, rebase and test again. A gated project (`delivery: gated`, and this template) merges
   through pull requests and CI instead; there `just release` refuses a HEAD that is not every
   remote's main, and only tags and deploys.
+- **The delivery mode** comes from `DELIVERY` (or a `delivery` function) in `project.sh`, then
+  `delivery:` in `.copier-answers.yml`, then `gated`: a project Copier did not make sets it there.
 - **Every release is a tag**, `vX.Y.Z`, the next patch. Tags are the rollback points; never move
   or delete one.
 - **Secrets only through cofre.** A role's `cofre_keys` are injected by
