@@ -45,6 +45,10 @@ default_data_dir() { printf '\n'; }
 # `unopened`, in memory too).
 health_url() { printf 'http://127.0.0.1:%s/accounts/health-probe\n' "$2"; }
 
+# version_url_of ROLE PORT (optional, not defined here): a URL whose body names the running commit;
+# `just host init` writes it as version_url, and deploy then checks the commit, not only health.
+# The bank-account API has no such route: adding one is a change to its contract.
+
 # build_role ROLE SOURCE OUT: install the exported tag in SOURCE, with its locked runtime
 # dependencies only (no dev tools, not editable), into a virtual environment in the release folder
 # OUT. The environment runs without the source tree; uv's cache makes a rebuild quick.
