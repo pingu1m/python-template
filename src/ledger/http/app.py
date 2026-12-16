@@ -1,4 +1,6 @@
-"""The HTTP shell: one command endpoint and one read endpoint over the same `handle` as the CLI.
+"""The HTTP shell: command and read endpoints over the same `handle` as the CLI, and `/version`.
+
+`/version` reports the build the service runs.
 
 Handlers hold no business logic: they parse the body (`ledger.http.schemas`), call the shell, and
 map each outcome to a status and the core's stable error code. Run it with
@@ -7,7 +9,8 @@ map each outcome to a status and the core's stable error code. Run it with
 
 which uses PostgreSQL when `LEDGER_DATABASE_URL` is set (apply `migrations/` first) and an
 in-memory store otherwise, exports telemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and
-sends CORS headers only to the browser origins listed in `LEDGER_CORS_ORIGINS`.
+sends CORS headers only to the browser origins listed in `LEDGER_CORS_ORIGINS`. `/version` answers
+`LEDGER_COMMIT` and `LEDGER_TAG`, which `just deploy` sets.
 """
 
 import os
@@ -40,7 +43,14 @@ from ledger.core import (
     replay,
 )
 from ledger.http import contract
-from ledger.http.schemas import AccountStatus, AccountView, CommandRequest, CommandResult, ErrorBody
+from ledger.http.schemas import (
+    AccountStatus,
+    AccountView,
+    CommandRequest,
+    CommandResult,
+    ErrorBody,
+    VersionView,
+)
 from ledger.shell import Conflict, EventStore, InMemoryEventStore, telemetry
 from ledger.shell.pg_store import PgEventStore, StoredEventUnreadableError
 from ledger.shell.telemetry import CommandTelemetry
@@ -50,6 +60,15 @@ DATABASE_URL_VARIABLE: Final = "LEDGER_DATABASE_URL"
 
 CORS_ORIGINS_VARIABLE: Final = "LEDGER_CORS_ORIGINS"
 """Comma-separated exact browser origins allowed to call the API; unset, no CORS headers at all."""
+
+COMMIT_VARIABLE: Final = "LEDGER_COMMIT"
+"""The commit the running build came from; `just deploy` sets it."""
+
+TAG_VARIABLE: Final = "LEDGER_TAG"
+"""The release tag of the running build; `just deploy` sets it."""
+
+UNKNOWN_COMMIT: Final = "unknown"
+"""What `/version` reports as the commit when nobody set `LEDGER_COMMIT` (a dev run)."""
 
 CORS_METHODS: Final = ("GET", "POST")
 """The methods the two endpoints use."""
@@ -113,7 +132,11 @@ def app_from_environment(environment: Mapping[str, str] | None = None) -> FastAP
     _ = telemetry.configure(variables)
     url = variables.get(DATABASE_URL_VARIABLE)
     stores = postgres_stores(url) if url else InMemoryStores()
-    app = create_app(stores, CommandTelemetry.from_global())
+    version = VersionView(
+        commit=variables.get(COMMIT_VARIABLE) or UNKNOWN_COMMIT,
+        tag=variables.get(TAG_VARIABLE, ""),
+    )
+    app = create_app(stores, CommandTelemetry.from_global(), version)
     if origins := cors_origins(variables):
         app.add_middleware(
             CORSMiddleware,
@@ -129,8 +152,16 @@ def cors_origins(variables: Mapping[str, str]) -> list[str]:
     return [entry.strip() for entry in entries if entry.strip()]
 
 
-def create_app(stores: StoreOpener, observed: CommandTelemetry) -> FastAPI:
-    """The FastAPI application over `stores`, recording every command in `observed`."""
+def create_app(
+    stores: StoreOpener,
+    observed: CommandTelemetry,
+    version: VersionView | None = None,
+) -> FastAPI:
+    """Build the FastAPI application over `stores`, recording every command in `observed`.
+
+    `/version` reports `version`: by default an unknown commit and no tag.
+    """
+    build = version or VersionView(commit=UNKNOWN_COMMIT, tag="")
     app = FastAPI(
         title="ledger",
         version="1",
@@ -184,6 +215,15 @@ def create_app(stores: StoreOpener, observed: CommandTelemetry) -> FastAPI:
             balance=account.balance().minor_units,
             version=len(history),
         )
+
+    @app.get(
+        "/version",
+        operation_id="getVersion",
+        summary="Read the build this service runs",
+        response_model=VersionView,
+    )
+    def get_version() -> VersionView:
+        return build
 
     app.openapi_schema = contract.clean(app.openapi())
     return app
