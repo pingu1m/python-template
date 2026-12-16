@@ -1,9 +1,10 @@
 name: generated-project
 
-# A project freshly made from this commit with Copier must pass its own gate, with and without the
-# Lean model (`formal_model`): the template's gate can't see what Copier leaves out (copier.yml,
-# this workflow, the Lean files) or renders (the .jinja twins). Template only: Copier leaves this
-# file out of projects. Not a required check; it runs when the files Copier reads or the gate checks
+# A project freshly made from this commit with Copier must pass its own gate: the default project
+# (no Lean model, `delivery` prototype: no workflows) and a gated one with the Lean model. The
+# template's gate can't see what Copier leaves out (copier.yml, this workflow, the Lean files, the
+# workflows of a prototype) or renders (the .jinja twins). Template only: Copier leaves this file
+# out of projects. Not a required check; it runs when the files Copier reads or the gate checks
 # change, and on every push to main.
 on:
   pull_request:
@@ -42,9 +43,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        formal_model: [false, true]
+        include:
+          - formal_model: false
+            delivery: prototype
+          - formal_model: true
+            delivery: gated
     env:
       FORMAL_MODEL: ${{ matrix.formal_model }}
+      DELIVERY: ${{ matrix.delivery }}
     steps:
       # Full history: Copier clones the checkout and renders the commit at HEAD.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,14 +63,15 @@ jobs:
         run: |
           pipx run --spec copier==9.19.1 copier copy --defaults --vcs-ref HEAD \
             --data project_name=generated-project --data owner=example-owner \
-            --data "formal_model=$FORMAL_MODEL" template project
+            --data "formal_model=$FORMAL_MODEL" --data "delivery=$DELIVERY" template project
           cd project
           git init --quiet
           git add .
           git -c user.name=ci -c user.email=ci@example.com commit --quiet -m "Generated project"
           git update-ref refs/remotes/origin/main HEAD
-      # Without the model, no Lean file, job or spec citation; with it, the model and its job.
-      - name: The project has the Lean model only when asked for
+      # Without the model, no Lean file, job or spec citation; with it, the model and its job. A
+      # prototype has no workflows and no pull-request form; a gated project no prototype page.
+      - name: The project has the Lean model and the CI only when asked for
         working-directory: project
         run: |
           lean_files="$(git ls-files | grep -iE 'lean|spec-mutants|axiom' || true)"
@@ -74,7 +81,14 @@ jobs:
             grep -qi 'lean' specs/ledger.md
           else
             test -z "$lean_files"
-            if grep -iw 'lean' .github/workflows/ci.yml specs/ledger.md; then exit 1; fi
+            if grep -iw 'lean' specs/ledger.md; then exit 1; fi
+            if [ -f .github/workflows/ci.yml ] && grep -iw 'lean' .github/workflows/ci.yml; then exit 1; fi
+          fi
+          if [ "$DELIVERY" = prototype ]; then
+            test ! -e .github/workflows && test ! -e .github/pull_request_template.md
+            test -f docs/prototype-flow.md
+          else
+            test -f .github/workflows/ci.yml && test ! -e docs/prototype-flow.md
           fi
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:

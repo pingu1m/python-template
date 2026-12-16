@@ -511,6 +511,10 @@ def test_the_gate_and_the_fixtures_name_the_same_database_variable() -> None:
     assert gate.TEST_DATABASE_VARIABLE == postgres.DATABASE_URL_VARIABLE
 
 
+@pytest.mark.skipif(
+    not (ROOT / ".github" / "workflows" / "ci.yml").exists(),
+    reason="a `delivery` prototype project has no CI workflow",
+)
 def test_store_integration_requires_the_database_and_mutants_does_not() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
     store = workflow.split("\n  store-integration:\n")[1].split("\n  package:\n")[0]
@@ -705,3 +709,37 @@ def test_a_lock_the_copy_does_not_match_fails(
 ) -> None:
     problems = tidy.check_copy_locks(_locked_copy(tmp_path, lock))
     assert any(problem in line for line in problems), problems
+
+
+@pytest.mark.parametrize(
+    ("answers", "left_out"),
+    [
+        ("delivery: prototype\n", tidy.PROTOTYPE_PATHS),
+        ("delivery: gated\n", tidy.GATED_PATHS),
+        ("formal_model: false\n", tidy.GATED_PATHS),
+    ],
+)
+def test_a_project_docs_may_name_what_its_delivery_left_in_the_template(
+    tmp_path: Path, answers: str, left_out: tuple[str, ...]
+) -> None:
+    _ = (tmp_path / tidy.COPIER_ANSWERS).write_text(answers)
+    (tmp_path / ".github").mkdir()
+    (tmp_path / "docs").mkdir()
+    assert tidy.paths_left_in_the_template(tmp_path) == left_out
+    _ = (tmp_path / "docs" / "a.md").write_text(f"`{left_out[0]}/x.yml` and `docs/missing.md`\n")
+    assert tidy.check_doc_paths(tmp_path) == [
+        "docs/a.md: `docs/missing.md` does not exist; fix or drop the reference"
+    ]
+
+
+def test_the_template_leaves_nothing_out_of_its_own_docs(tmp_path: Path) -> None:
+    _ = (tmp_path / tidy.COPIER_ANSWERS).write_text("delivery: prototype\n")
+    _ = (tmp_path / tidy.COPIER_SETTINGS).write_text("")
+    assert tidy.paths_left_in_the_template(tmp_path) == ()
+    assert tidy.paths_left_in_the_template(tmp_path / "none") == ()
+
+
+def test_only_a_prototype_without_workflows_skips_zizmor(tmp_path: Path) -> None:
+    assert gate.check_workflows(tmp_path) != []
+    _ = (tmp_path / tidy.COPIER_ANSWERS).write_text("delivery: prototype\n")
+    assert gate.check_workflows(tmp_path) == []

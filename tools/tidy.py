@@ -202,6 +202,19 @@ COPIER_SETTINGS = "copier.yml"
 PROJECT_README = "README.md.jinja"
 """The README Copier writes into a new project in place of this repository's `README.md`."""
 
+COPIER_ANSWERS = ".copier-answers.yml"
+"""Where a project made with Copier records its answers; the template itself has none."""
+
+PROTOTYPE = "delivery: prototype"
+"""The answers line of a project that ships as a prototype: no external CI (docs/dev-flow.md)."""
+
+PROTOTYPE_PATHS = (".github/workflows", ".github/pull_request_template.md")
+"""What `copier.yml` leaves out of a `delivery` prototype project: the CI and the pull-request
+form. The gated docs it keeps may still name them, as the template's reference."""
+
+GATED_PATHS = ("docs/prototype-flow.md",)
+"""What `copier.yml` leaves out of a `delivery` gated project: the prototype flow."""
+
 PROJECT_README_TITLE = "# {{ project_name }}"
 """The line the project README starts with, so each project's README carries its own name."""
 
@@ -469,8 +482,30 @@ def _names_repository(root: Path, path: str) -> bool:
 
 
 def _names_missing_path(root: Path, path: str) -> bool:
-    """Whether `path` names a file or folder in this repository that does not exist."""
-    return _names_repository(root, path) and not (root / path.removeprefix("./")).exists()
+    """Whether `path` names a file or folder in this repository that does not exist.
+
+    A path the project's `delivery` answer left in the template is not missing: the docs name it
+    as the template's reference.
+    """
+    shown = path.removeprefix("./")
+    left_in_the_template = paths_left_in_the_template(root)
+    if any(shown == left or shown.startswith(f"{left}/") for left in left_in_the_template):
+        return False
+    return _names_repository(root, path) and not (root / shown).exists()
+
+
+def is_prototype(root: Path) -> bool:
+    """Whether Copier made this project with `delivery` prototype: no external CI."""
+    answers = root / COPIER_ANSWERS
+    lines = answers.read_text().splitlines() if answers.exists() else []
+    return PROTOTYPE in (line.strip() for line in lines)
+
+
+def paths_left_in_the_template(root: Path) -> tuple[str, ...]:
+    """The paths the project's `delivery` answer left out; none in the template itself."""
+    if (root / COPIER_SETTINGS).exists() or not (root / COPIER_ANSWERS).exists():
+        return ()
+    return PROTOTYPE_PATHS if is_prototype(root) else GATED_PATHS
 
 
 def planned_paths(plan: str) -> list[str]:

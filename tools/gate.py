@@ -156,6 +156,13 @@ def replay_check_paths(root: Path) -> tuple[list[str], list[str]]:
     return paths, problems
 
 
+def check_workflows(root: Path) -> list[str]:
+    """Run zizmor on the workflows; a `delivery` prototype project has none (docs/dev-flow.md)."""
+    if tidy.is_prototype(root) and not (root / ".github" / "workflows").exists():
+        return []
+    return run_program(["zizmor", "--offline", ".github/workflows"], root)
+
+
 GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
     ("format", ["ruff", "format", "--check", "."]),
     ("lint", ["ruff", "check", "."]),
@@ -171,7 +178,7 @@ GATES: list[tuple[str, list[str] | Callable[[Path], list[str]]]] = [
         ["python", "-m", "ledger.http.openapi", "--check", "contracts/api/ledger.openapi.json"],
     ),
     ("replay-check", replay_check),
-    ("workflows", ["zizmor", "--offline", ".github/workflows"]),
+    ("workflows", check_workflows),
     ("licences", licences),
     ("audit", audit),
 ]

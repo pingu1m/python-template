@@ -16,13 +16,14 @@ docs).
 ## What is templated
 
 Only files ending in `.jinja` (`_templates_suffix: ".jinja"`); everything else is copied as it is,
-so this repository stays a runnable, gated project. Three questions:
+so this repository stays a runnable, gated project. Four questions:
 
 | Question | Default | Used in |
 |---|---|---|
 | `project_name` | `python-template` | the README title (`README.md.jinja`) |
 | `owner` | none (this repository answers `pingu1m`) | every line of *.github/CODEOWNERS.jinja* |
 | `formal_model` | no (this repository answers yes) | whether the project gets the Lean model: the `_exclude` entries in `copier.yml`, the `lean` job in the CI twin, the Lean rows of the spec, the trusted-base table and the deeper-verification page ([why no](deeper-verification.md#the-formal-model-is-opt-in)) |
+| `delivery` | `prototype` (this repository is gated) | how changes ship. `prototype` (the default, the dev-flow standard in [dev-flow.md](dev-flow.md)), for software that has not proven its value yet: no `.github/workflows/` and no pull-request form; `docs/prototype-flow.md`; the delivery parts of `AGENTS.md` and the project README say `just test` is the gate, the author reviews, `just release` ships and two real runs prove the change. `gated`: GitHub CI, pull requests and review before merge, as this repository does. Leave prototype with `copier update --data delivery=gated` once real users, money or a second person depend on it |
 
 Each `.jinja` twin renders, with this repository's answers, to the plain file next to it (the plain
 CODEOWNERS also ends with a template-only block the twin leaves out);
@@ -41,8 +42,9 @@ them in one command, `uv run python -m tools.rename_package <name>`, when you st
 uvx --from 'copier==9.19.1' copier copy --vcs-ref HEAD git@github.com:pingu1m/python-template.git my-project
 ```
 
-Copier asks the three questions; answer them on the command line with `--data owner=you --data
-formal_model=false` (or `=true` for the Lean model).
+Copier asks the four questions; answer them on the command line with `--data owner=you --data
+formal_model=false` (or `=true` for the Lean model) and `--data delivery=gated` for CI and pull
+requests instead of the prototype flow.
 
 - **The SSH URL, not `gh:pingu1m/python-template`.** Copier expands `gh:` to an HTTPS URL, which
   fails for a private repository unless git has stored HTTPS credentials (`could not read
