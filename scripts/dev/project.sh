@@ -7,6 +7,10 @@
 # tool the gate runs comes from the locked environment that `uv run --locked` syncs.
 GATE_TOOLS="uv"
 
+# Migration files named before ids became the UTC minute they were written; every newer file is
+# YYYYMMDDHHMM_name.sql (scripts/dev/migrations-check).
+MIGRATIONS_LEGACY="0001_events.sql"
+
 # The roles a machine can run. server: the bank-account HTTP service (src/ledger/http, run by
 # uvicorn).
 ROLES_AVAILABLE="server"
