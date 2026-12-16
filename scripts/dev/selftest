@@ -119,6 +119,12 @@ check "stamp line fields" "4" "$(stamp_line | wc -w | tr -d ' ')"
     install_file "$scratch/ops-src" "$scratch/data/ops/tool" "v2:scripts/dev/tool"
     check "the old file is kept as .prev" "one" "$(cat "$scratch/data/ops/tool.prev")"
     check "one manifest line per file" "1" "$(wc -l <"$HOST_FILES" | tr -d ' ')"
+    RELEASES="$scratch/data/releases" BACKUPS="$scratch/data/backups"
+    check "prune with nothing to prune" "0" "$( (prune server) && echo 0 || echo $?)"
+    mkdir -p "$BACKUPS" && for n in 1 2 3; do touch -t "20260${n}010000" "$BACKUPS/server-2026010${n}T000000Z-before-v0.0.$n.tar.gz"; done
+    printf 'keep_backups = 2\n' >"$scratch/keep.toml"
+    HOST_TOML="$scratch/keep.toml" prune server
+    check "prune keeps the newest" "server-20260102T000000Z-before-v0.0.2.tar.gz server-20260103T000000Z-before-v0.0.3.tar.gz" "$(ls "$BACKUPS" | paste -sd' ' -)"
     printf 'edited\n' >"$scratch/data/ops/tool"
     check "a hand edit is drift" "$scratch/data/ops/tool changed" "$(host_file_drift v2)"
     exit "$failures"

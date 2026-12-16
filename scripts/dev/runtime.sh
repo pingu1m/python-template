@@ -303,11 +303,11 @@ prune() {
     current=$(release_of "$(current_link "$role")")
     previous=$(release_of "$(previous_link "$role")")
     # shellcheck disable=SC2012 # names are ours: <role>-<time>-before-<tag>.tar.gz
-    ls -1t "$BACKUPS/$role"-*.tar.gz 2>/dev/null | tail -n +"$((keep + 1))" | while read -r folder; do
+    { ls -1t "$BACKUPS/$role"-*.tar.gz 2>/dev/null || true; } | tail -n +"$((keep + 1))" | while read -r folder; do
         rm -f "$folder" "$folder.schema"
     done
     # shellcheck disable=SC2012 # names are ours: releases/<tag>/<role>
-    ls -1td "$RELEASES"/*/"$role" 2>/dev/null | tail -n +"$((keep + 1))" | while read -r folder; do
+    { ls -1td "$RELEASES"/*/"$role" 2>/dev/null || true; } | tail -n +"$((keep + 1))" | while read -r folder; do
         [ "$folder" != "$current" ] && [ "$folder" != "$previous" ] || continue
         if [ -f "$folder/IMAGE" ]; then
             read -r ref _id <"$folder/IMAGE"
