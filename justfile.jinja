@@ -60,6 +60,10 @@ host *args:
 nightly:
     @scripts/dev/nightly
 
+# Check this project keeps the dev-flow contract (scripts/dev/VERSION); --update VERSION copies another reference
+conform *args:
+    @scripts/dev/conform "$@"
+
 # Humans run this; agents never install, skip or edit hooks.
 # Install the git hooks in .pre-commit-config.yaml, once per clone
 hooks:
