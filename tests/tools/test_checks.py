@@ -517,12 +517,24 @@ def test_the_gate_and_the_fixtures_name_the_same_database_variable() -> None:
 )
 def test_store_integration_requires_the_database_and_mutants_does_not() -> None:
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    after_merge = (ROOT / ".github" / "workflows" / "verify-main.yml").read_text()
     store = workflow.split("\n  store-integration:\n")[1].split("\n  package:\n")[0]
-    mutants = workflow.split("\n  mutants:\n")[1].split("\n  store-integration:\n")[0]
+    mutants = after_merge.split("\n  mutants:\n")[1].split("\n  promote:\n")[0]
     assert f"{postgres.DATABASE_URL_VARIABLE}: " in store
     assert f'{postgres.REQUIRED_VARIABLE}: "1"' in store
     assert f"{postgres.DATABASE_URL_VARIABLE}: " in mutants
     assert f"{postgres.REQUIRED_VARIABLE}: " not in mutants
+
+
+@pytest.mark.skipif(
+    not (ROOT / ".github" / "workflows" / "ci.yml").exists(),
+    reason="a `delivery` prototype project has no CI workflow",
+)
+def test_mutation_testing_runs_after_the_merge_and_holds_nothing() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    after_merge = (ROOT / ".github" / "workflows" / "verify-main.yml").read_text()
+    assert "\n  mutants:\n" not in workflow
+    assert after_merge.split("\n  promote:\n")[1].startswith("    needs: [ci]\n")
 
 
 def _required_environment() -> dict[str, str]:
@@ -587,6 +599,11 @@ def test_mutants_scope_includes_uncommitted_work_and_skips_pure_moves(tmp_path: 
     _ = (root / "src" / "pkg" / "new.py").write_text("C = 4\n")
     assert sorted(gate.changed_sources("base", root)) == [
         Path("src/pkg/edited.py"),
+        Path("src/pkg/new.py"),
+    ]
+    assert sorted(gate.changed_sources(None, root)) == [
+        Path("src/pkg/edited.py"),
+        Path("src/pkg/moved.py"),
         Path("src/pkg/new.py"),
     ]
 

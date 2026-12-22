@@ -34,8 +34,9 @@ that reads `verified` stays safe even when `main` goes red. The real options:
    below.
 4. **Branch protection on `main`** (a ruleset):
    - Require a pull request before merging.
-   - Require status checks: `gate`, and `lean` if the project has the Lean model (add `mutants`
-     once PRs are flowing, and `store-integration` once its run time is known). Leave
+   - Require status checks: `gate`, and `lean` if the project has the Lean model (add
+     `store-integration` once its run time is known; `mutants` runs after the merge, so it can't be
+     required). Leave
      `crosshair`, `package` and `evidence` optional. The oracle tests skip in the `gate` job, so
      `lean` must be a required check of its own: a skipped oracle test is not a pass. The `evidence` job's
      `bundle.json` records every job's result, but nothing reads it before merge until a merge
@@ -118,7 +119,7 @@ allowance that lets tidy accept their deletion now and when the example domain g
 package. The test-database variables (`TEST_DATABASE_URL`, `TEST_DATABASE_REQUIRED`) and the CI
 Postgres user carry no package name, so nothing there needs renaming. Mutation testing skips
 files that were only moved and re-tests the ones whose text changed; with the database set, as in
-CI's `mutants` job, the template's code has no surviving mutant.
+CI's `mutants` job (after a merge), the template's code has no surviving mutant.
 
 **2. The spec PR:** add your spec as a new file, named after your domain, from
 `specs/_template.md` with `**Status:** draft`, and your scenarios in `contracts/<domain>/`. A

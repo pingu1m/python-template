@@ -34,8 +34,8 @@ It is a small, working project (an event-sourced bank-account example) that alre
   included). CI adds a gitleaks secret scan.
 - **Evidence files:** `uv run python -m tools.gate evidence` writes
   `target/evidence/evidence.json`, binding gate results to the commit, Python, uv, lockfile and
-  policy files. CI's last job bundles that file with the result of every other job (`mutants`,
-  `crosshair`, `lean`) into `bundle.json`; CI signs both with artifact attestations on public
+  policy files. CI's last job bundles that file with the result of every other job
+  (`crosshair`, `lean`) into `bundle.json`; CI signs both with artifact attestations on public
   repositories.
 - **Agent setup:** `AGENTS.md` (short index), `CLAUDE.md` (imports it), `.claude/settings.json`
   (permissions plus hooks: lint after every edit; lint, types, tests, imports, tidy and

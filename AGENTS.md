@@ -22,6 +22,13 @@ The `just` commands that test, ship, deploy and roll back: [docs/dev-flow.md](do
 Policies: [skills](docs/agent-setup.md#skills), [delivery metrics](docs/delivery-metrics.md),
 [security](docs/security.md), [agent cost](docs/agent-cost.md).
 
+## Landing rules
+
+[docs/landing.md](docs/landing.md): a slow gate warns, never fails; one full gate, on the commit that
+lands; mutation and long searches run after it (`just test-slow`); at most three review rounds; one
+owner approval may cover a whole plan. Code that can lose data, act without a clear yes, open access
+or corrupt stored formats gets it all: failing test first, review of the exact commit, end-to-end run.
+
 ## From request to PR
 
 Before coding, classify the request. If expected behavior, area or acceptance criteria are missing
@@ -56,10 +63,10 @@ uv run lint-imports                       # architecture contracts
 
 | After you… | Run |
 |---|---|
-| change `src/ledger/core` | `uv run pytest tests/core`; CrossHair searches the laws in CI (local: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py`) |
+| change `src/ledger/core` | `uv run pytest tests/core`; CrossHair searches the laws after the merge (local: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py`) |
 | change a domain rule | it's a spec change: `specs/` and `contracts/` first, in a spec PR; the spec-table law `expected` in `tests/laws.py`, and the Lean model in `verification/` if the project has one, change in the implementation PR (all owner-approved) |
 | change `src/ledger/shell` | `uv run pytest tests/shell` (includes the concurrency simulation) |
-| finish a change to `src/` | `uv run --group mutation python -m tools.gate mutants origin/main` (uncommitted changes count; CI runs it on PRs) |
+| finish a change to `src/` | break each new rule once and see a test fail; `just test-slow` after it lands, or now `uv run --group mutation python -m tools.gate mutants origin/main` (uncommitted changes count; CI runs it after the merge) |
 | change `src/ledger/shell/pg_store.py` or `migrations/` | `TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` (the `store-integration` job runs it on Postgres and fails if the database tests skip) |
 | change `src/ledger/http` | `uv run python -m ledger.http.openapi --write contracts/api/ledger.openapi.json` (owner-approved), then the gate |
 | change an event or its encoding | add an upcast and a corpus file in `contracts/events/`; never edit an old one |

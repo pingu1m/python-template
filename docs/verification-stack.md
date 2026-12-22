@@ -39,7 +39,8 @@ a separate tool that can be suppressed line by line. That is why every suppressi
 | Every edit (Claude Code hook) | `ruff format`, `ruff check` | well under a second |
 | Agent tries to stop (hook) | Ruff, basedpyright, all tests, Import Linter, tidy, spec-evidence | about 4 s |
 | End of a feature (developer or agent) | `uv run python -m tools.gate ci`: all gates | about 9 s warm, up to 14 s on a first run |
-| Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `mutants` (PRs, changed files), `crosshair` (non-blocking), `lean` with the Lean model (model, proofs, witnesses, axioms, spec mutants, scenarios and differential test against the model), then `evidence` (bundles every job's result) | under a minute each |
+| Push or PR (CI) | `gate` (gitleaks, all gates, evidence file, simulation), `lean` with the Lean model (model, proofs, witnesses, axioms, scenarios and differential test against the model), then `evidence` (bundles every job's result) | under a minute each |
+| After merge (CI) | `mutants` (changed files), `crosshair` and, with the Lean model, the spec mutants ([landing.md](landing.md#the-slow-lane)) | minutes, holds no merge |
 | Merge | CODEOWNERS review on protected paths; required checks; merge queue | human |
 | After merge (build it, see [trusted-merge.md](trusted-merge.md)) | random audits, deep verification queue, runtime monitors | async |
 
@@ -78,10 +79,10 @@ commit, tree, dirty flag, Python and uv versions, the `uv.lock` id, the git ids 
 
 CI's last job, `evidence`, runs after every other job and writes `target/evidence/bundle.json`
 (`python-pr-evidence-bundle/v1-lite`): the SHA-256, commit and result of the gate's file, and the
-result of every job (`gate`, `mutants`, `crosshair`, and `lean` with the Lean model). It fails
+result of every job (`gate`, `crosshair`, and `lean` with the Lean model). It fails
 unless the gate's file is for the same commit and passed, `gate` succeeded (and `lean`, wherever
 the Lean model exists: `required_jobs` in `tools/evidence.py`), and no other job failed (`crosshair`
-is advisory; `mutants` is skipped outside pull requests). CI also writes a CycloneDX SBOM of the locked
+is advisory, and skipped on pull requests). CI also writes a CycloneDX SBOM of the locked
 environment (`sbom.cdx.json`), uploads all three files and, on public repositories, signs the bundle
 with GitHub artifact attestations: one for provenance, one carrying the SBOM. A merge controller checks these files
 rather than trusting a green badge; see [trusted-merge.md](trusted-merge.md) for the full schema

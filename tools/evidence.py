@@ -66,7 +66,7 @@ ADVISORY_JOBS = frozenset({"crosshair"})
 """Jobs recorded in the bundle that never fail it: symbolic search is bug-finding, not a gate."""
 
 PASSING_RESULTS = frozenset({"success", "skipped"})
-"""GitHub job results that don't fail the bundle; `mutants` is skipped outside pull requests."""
+"""GitHub job results that don't fail the bundle; `crosshair` is skipped on pull requests."""
 
 
 def write(root: Path, results: list[tuple[str, bool, float]]) -> Path:

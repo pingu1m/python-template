@@ -28,8 +28,8 @@ uv run python -m tools.gate ci         # every gate: about 9 s warm, up to 14 s 
 
 `uv run python -m tools.gate ci` runs Ruff, basedpyright, pytest, Import Linter, typos, tidy,
 spec-evidence, spec-ears, zizmor (workflows), the licence allow-list and pip-audit, and stops at the first
-failure. CI runs the same list (`GATES` in `tools/gate.py`) plus gitleaks and the `mutants` and
-`crosshair` jobs (and `lean` where the project has the Lean model). The single checks:
+failure. CI runs the same list (`GATES` in `tools/gate.py`) plus gitleaks (and `lean` where the
+project has the Lean model); `mutants` and `crosshair` run after the merge. The single checks:
 
 ```bash
 uv run python -m tools.gate tidy            # size, comments, guard config, doc paths, invisible characters
@@ -82,7 +82,7 @@ fails with "zip: not a valid zip file".
 | Field | What to check |
 |---|---|
 | `gate_evidence` | The SHA-256, commit and result of `evidence.json`; the commit must equal `change.commit` |
-| `jobs` | Each CI job's result: `success`, `failure`, `cancelled` or `skipped` (`mutants` runs on pull requests and pushes to `main`, not in the merge queue) |
+| `jobs` | Each CI job's result: `success`, `failure`, `cancelled` or `skipped` (`crosshair` runs on pushes to `main`, and is `skipped` before) |
 | `problems`, `result` | Why the bundle fails, if it does; `gate` (and `lean`, with the Lean model) must be `success` |
 
 What neither file proves: with the Lean model, the oracle tests skip inside the `gate` job (the

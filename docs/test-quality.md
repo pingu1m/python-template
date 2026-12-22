@@ -131,6 +131,15 @@ without it.
 So CrossHair stays a non-blocking CI job over a small, collection-free pure core, where it is fast
 and has found a seeded bug in under a second (see [deeper-verification.md](deeper-verification.md)).
 
+## Ports, time and test doubles
+
+- A test never picks a port and hopes it stays free: it binds port 0 and reads back the port it got.
+- A test waits for an event (a line, a signal, a response, a state), not for a time.
+- Many small database writes in a test's setup go into one transaction.
+- A double that stands in for another program's answers comes from that program's real output:
+  generate the fixtures with a command kept in the repository and check that they are current;
+  never write them by hand.
+
 ## Open questions
 
 - Measured diff-scoped run times and equivalent-mutant rates for mutmut against Cosmic Ray on a
