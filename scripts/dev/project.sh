@@ -35,6 +35,9 @@ gate_quick() { lint_fast && uv run --locked --quiet basedpyright; }
 OS_CODE_PATHS="pyproject.toml uv.lock uv.toml .python-version Dockerfile scripts/dev/*"
 OS_CODE_MARKER='sys\.platform|os\.name|platform\.(system|machine)|import (fcntl|msvcrt|resource|termios|pwd|grp)|signal\.SIG'
 
+# The Postgres the store tests and mutants run against when TEST_DATABASE_URL names none: CI's.
+DEV_FLOW_POSTGRES_IMAGE=${DEV_FLOW_POSTGRES_IMAGE:-postgres:18-alpine}
+
 # The slow lane (`just test-slow`, after a change lands): every leg runs and is reported. What a
 # leg finds is fixed forward. The Lean leg runs where the model is (`formal_model`).
 SLOW_LEGS="gate crosshair mutants"
@@ -47,9 +50,11 @@ slow_crosshair() {
         --per_condition_timeout=30 --report_all tests/laws.py
 }
 # Mutation testing of the source files changed since the last passing slow run, of all of them when
-# there is none. TEST_DATABASE_URL covers the code only database tests reach.
+# there is none. Code only database tests reach needs a Postgres: TEST_DATABASE_URL, else a
+# throwaway one.
 slow_mutants() {
-    uv run --locked --group mutation python -m tools.gate mutants ${SLOW_BASE:+"$SLOW_BASE"}
+    with_postgres TEST_DATABASE_URL \
+        uv run --locked --group mutation python -m tools.gate mutants ${SLOW_BASE:+"$SLOW_BASE"}
 }
 slow_lean() {
     (cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean) &&

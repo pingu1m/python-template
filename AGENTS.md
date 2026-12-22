@@ -19,15 +19,10 @@ uv run python -m tools.gate --help        # the single checks: tidy, spec-eviden
 
 The gate takes a few seconds. Run it once per feature or milestone; the hooks cover each edit.
 The `just` commands that test, ship, deploy and roll back: [docs/dev-flow.md](docs/dev-flow.md).
+Landing a change: [docs/landing.md](docs/landing.md) (time over budget only warns; mutation comes
+after, `just test-slow`; code that can lose data or open access keeps the strict rules).
 Policies: [skills](docs/agent-setup.md#skills), [delivery metrics](docs/delivery-metrics.md),
 [security](docs/security.md), [agent cost](docs/agent-cost.md).
-
-## Landing rules
-
-[docs/landing.md](docs/landing.md): a slow gate warns, never fails; one full gate, on the commit that
-lands; mutation and long searches run after it (`just test-slow`); at most three review rounds; one
-owner approval may cover a whole plan. Code that can lose data, act without a clear yes, open access
-or corrupt stored formats gets it all: failing test first, review of the exact commit, end-to-end run.
 
 ## From request to PR
 
