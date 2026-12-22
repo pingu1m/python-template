@@ -190,7 +190,8 @@ point. [security.md](security.md) and [upgrade-cadence.md](upgrade-cadence.md) h
 
 ## Running examples
 
-Each of these runs in CI on the bank-account example. Copy the pattern for your own domain.
+Each of these runs in CI on the bank-account example; CrossHair, mutation testing and spec mutation
+run after the merge ([landing.md](landing.md#the-slow-lane)). Copy the pattern for your own domain.
 
 | Technique | Where | CI job | What it establishes |
 |---|---|---|---|
@@ -198,7 +199,7 @@ Each of these runs in CI on the bank-account example. Copy the pattern for your 
 | Equivalence to a reference | `decide_matches_the_spec`: the rules equal `expected`, transcribed from the spec table with plain integer arithmetic | both | For every status and command kind, the code does what the table says (searched, not proved) |
 | Deterministic simulation | `tests/shell/test_simulation.py`: a Hypothesis state machine where two clients race on one store | `gate` | Under the interleavings tried: the history replays, no reported command is lost or stored twice, and every append extends the history it was decided on |
 | The simulation's own check | `test_the_simulation_catches_a_store_without_the_length_check` | `gate` | The simulation fails against a store without optimistic concurrency, so a green run means something |
-| Mutation testing | `uv run --group mutation python -m tools.gate mutants <base>` (mutmut on changed modules) | `mutants` (PRs) | The tests notice deliberate breakage in the changed files |
+| Mutation testing | `uv run --group mutation python -m tools.gate mutants <base>` (mutmut on changed modules) | `mutants` (`verify-main.yml`, after the merge) | The tests notice deliberate breakage in the changed files |
 {% if formal_model %}
 | Lean reference model | `verification/lean-model/` (model, 8 theorems, compiled oracle; the Rust template carries the same directory) | `lean` | The spec's laws, kernel-checked, with only standard axioms (`check-axioms.sh`) |
 | Theorem witnesses | `verification/lean-model/LedgerModel/Witnesses.lean` | `lean` | Every theorem's hypotheses hold for at least one concrete input, so none is vacuous |

@@ -57,7 +57,9 @@ Work on a branch or on `main` in your clone. Whoever made the change, a person o
 reviews it against the task's definition of done before shipping: read the whole diff once, check
 each acceptance criterion against the code and the tests, and look for behavior the diff removed.
 There is no second reviewer and no review round. `just review [task]` asks one Codex model for an
-advisory second look; read it, fix what is real, and don't wait for anything else.
+advisory second look; read it, fix what is real, and don't wait for anything else. The exception is code that can
+lose data, act without a clear yes, open access or corrupt stored formats: it gets an independent
+review of the exact commit ([landing.md](landing.md#not-lighter)).
 
 ## The gate on a clean, committed tree
 
@@ -67,14 +69,14 @@ just test       # refuses a dirty tree; runs the gate and a secret scan; stamps 
 
 The pre-push hook runs the fast gate (install the hooks once per clone with `just hooks`). Nothing
 else runs the checks a gated project's CI adds to the gate, so run the ones your change touches.
-`just test-slow` runs the gate, CrossHair and mutation testing on the Linux build host. The rest:
+After the change has landed, run the slow lane: `just test-slow` runs every leg of
+`scripts/dev/project.sh` on the Linux build host (the gate, CrossHair's search, mutation testing of
+what changed and, with the formal model, the Lean checks) and reports each. What it finds is fixed
+forward. What it does not cover:
 
 | Your change touches | Run |
 |---|---|
-| `src/ledger/core` | CrossHair: `uv run --group symbolic crosshair check --analysis_kind=asserts tests/laws.py` |
-| any code under `src/` | `uv run --group mutation python -m tools.gate mutants origin/main` |
 | `src/ledger/shell/pg_store.py` or `migrations/` | against a database: `TEST_DATABASE_URL=postgresql://… uv run pytest tests/shell` ([persistence.md](persistence.md)) |
-| the Lean model, with `formal_model` | the commands in [deeper-verification.md](deeper-verification.md#running-examples) |
 
 ## Use the dev build once for real
 

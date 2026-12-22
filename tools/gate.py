@@ -11,8 +11,8 @@
                                                row is pending)
     uv run python -m tools.gate spec-ears      every requirement row in specs/ is one EARS sentence;
                                                open questions are few, and none once approved
-    uv run python -m tools.gate mutants BASE   mutation-test the source files changed since BASE,
-                                               uncommitted changes included
+    uv run python -m tools.gate mutants [BASE] mutation-test the source files changed since BASE,
+                                               uncommitted changes included; all of them without
     uv run python -m tools.gate bundle FILE JOB=RESULT...
                                                CI's last job: bundle the gate evidence FILE with
                                                every job's result into target/evidence/bundle.json
@@ -228,17 +228,20 @@ TEST_DATABASE_VARIABLE = "TEST_DATABASE_URL"
 """The database the store tests use (`tests/postgres.py`; a test keeps the two names equal)."""
 
 
-def changed_sources(base: str, root: Path = ROOT) -> list[Path]:
-    """The Python files under src/ that differ from the merge base with `base`.
+def changed_sources(base: str | None, root: Path = ROOT) -> list[Path]:
+    """The Python files under src/ that differ from the merge base with `base`; all without one.
 
     The working tree counts, committed or not, and so do new untracked files, so a local run
     before committing tests the change. A file only moved, with its content unchanged, does not
     count: renaming a package must not re-test every module it already tested.
     """
-    merge_base = _git(root, "merge-base", base, "HEAD").strip()
-    diff = _git(root, "diff", "--name-status", "-M", merge_base, "--", "src/")
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "--", "src/")
-    paths = [line.split("\t")[-1] for line in diff.splitlines() if not line.startswith("R100")]
+    if base is None:
+        paths = _git(root, "ls-files", "--", "src/").splitlines()
+    else:
+        merge_base = _git(root, "merge-base", base, "HEAD").strip()
+        diff = _git(root, "diff", "--name-status", "-M", merge_base, "--", "src/")
+        paths = [line.split("\t")[-1] for line in diff.splitlines() if not line.startswith("R100")]
     paths += untracked.splitlines()
     return [Path(path) for path in paths if path.endswith(".py") and (root / path).exists()]
 
@@ -250,8 +253,8 @@ def _git(root: Path, *args: str) -> str:
     ).stdout
 
 
-def mutants(base: str) -> list[str]:
-    """Mutation-test the modules under src/ that changed since `base`; report survivors."""
+def mutants(base: str | None) -> list[str]:
+    """Mutation-test the modules under src/ changed since `base` (all without); report survivors."""
     patterns = [module_pattern(path) for path in changed_sources(base)]
     if not patterns:
         say("mutants: no source file changed")
@@ -311,8 +314,8 @@ def main(argv: list[str]) -> int:
         problems = [f"failed gates: {', '.join(failed)}"] if failed else []
     elif command in SINGLE_CHECKS:
         problems = SINGLE_CHECKS[command](ROOT)
-    elif command == "mutants" and argv[1:]:
-        problems = mutants(argv[1])
+    elif command == "mutants":
+        problems = mutants(argv[1] if argv[1:] else None)
     elif command == "bundle" and argv[1:]:
         problems = bundle(Path(argv[1]), argv[2:])
     else:

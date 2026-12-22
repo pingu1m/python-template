@@ -25,7 +25,7 @@ work than it does in the Rust template.
    acceptance scenarios, shared with the Rust template. Agents read both and never change them
    without the owner.
 6. **Evidence per change:** unit tests, Hypothesis properties and laws, contract scenarios and a
-   concurrency simulation in the gate; mutation testing on changed files for PRs; CrossHair as
+   concurrency simulation in the gate; mutation testing on changed files (after the merge, [ADR 0003](0003-lighter-landing.md)); CrossHair as
    non-blocking symbolic search; a differential test against a proved Lean model
    (`verification/lean-model/`, the `lean` job); an evidence file bound to the commit.
 7. **Proofs live outside Python.** The example's laws are proved about a Lean model and Python is

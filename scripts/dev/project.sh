@@ -26,20 +26,41 @@ lint_fast() {
 # gate: every check and every fast test (`python -m tools.gate ci`, what CI runs in a gated project).
 gate() { uv run --locked python -m tools.gate ci; }
 
-# slow: the slow lane: the gate, CrossHair's search of the laws, then mutation testing of the
-# source files changed since the release remote's main (since HEAD's parent where there is no
-# remote, as on the build host).
-slow() {
-    local base
-    base=$(git rev-parse -q --verify origin/main || git rev-parse -q --verify HEAD~1 || true)
-    uv run --locked python -m tools.gate ci &&
-        uv run --locked --group symbolic crosshair check --analysis_kind=asserts \
-            --per_condition_timeout=30 --report_all tests/laws.py &&
-        if [ -n "$base" ]; then
-            uv run --locked --group mutation python -m tools.gate mutants "$base"
-        else
-            say "one commit only: no base to mutation-test against"
-        fi
+# gate_quick: what `just test` runs when the commit that passed was only rebased over files it does
+# not touch: format, lint, typos, tidy, and the types still check.
+gate_quick() { lint_fast && uv run --locked --quiet basedpyright; }
+
+# The code a second system has to pass again (`just release`): anything else is covered by this
+# machine's gate, and the slow lane runs the whole gate on the build host.
+OS_CODE_PATHS="pyproject.toml uv.lock uv.toml .python-version Dockerfile scripts/dev/*"
+OS_CODE_MARKER='sys\.platform|os\.name|platform\.(system|machine)|import (fcntl|msvcrt|resource|termios|pwd|grp)|signal\.SIG'
+
+# The Postgres the store tests and mutants run against when TEST_DATABASE_URL names none: CI's.
+DEV_FLOW_POSTGRES_IMAGE=${DEV_FLOW_POSTGRES_IMAGE:-postgres:18-alpine}
+
+# The slow lane (`just test-slow`, after a change lands): every leg runs and is reported. What a
+# leg finds is fixed forward. The Lean leg runs where the model is (`formal_model`).
+SLOW_LEGS="gate crosshair mutants"
+[ ! -d verification/lean-model ] || SLOW_LEGS="$SLOW_LEGS lean"
+slow_leg() { "slow_$1"; }
+slow_gate() { uv run --locked python -m tools.gate ci; }
+# A long search of the laws for counterexamples.
+slow_crosshair() {
+    uv run --locked --group symbolic crosshair check --analysis_kind=asserts \
+        --per_condition_timeout=30 --report_all tests/laws.py
+}
+# Mutation testing of the source files changed since the last passing slow run, of all of them when
+# there is none. Code only database tests reach needs a Postgres: TEST_DATABASE_URL, else a
+# throwaway one.
+slow_mutants() {
+    with_postgres TEST_DATABASE_URL \
+        uv run --locked --group mutation python -m tools.gate mutants ${SLOW_BASE:+"$SLOW_BASE"}
+}
+slow_lean() {
+    (cd verification/lean-model && lake build && ../check-axioms.sh AxiomCheck.lean) &&
+        verification/spec-mutants.sh &&
+        LEDGER_LEAN_ORACLE="$ROOT/verification/lean-model/.lake/build/bin/ledger-oracle" \
+            uv run --locked pytest -q tests/core/test_lean_oracle.py
 }
 
 default_port() { printf '18082\n'; }

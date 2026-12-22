@@ -18,8 +18,8 @@ COMMIT = "0" * 40
 PASSING_GATE: dict[str, object] = {"commit": COMMIT, "result": "passed"}
 """A gate record for `COMMIT` whose gates all passed."""
 
-ALL_JOBS_PASSED = {"gate": "success", "lean": "success", "mutants": "skipped"}
-"""Job results for a push to main, where `mutants` doesn't run."""
+ALL_JOBS_PASSED = {"gate": "success", "lean": "success", "crosshair": "skipped"}
+"""Job results for a pull request, where `crosshair` doesn't run."""
 
 WITH_THE_MODEL = evidence.REQUIRED_JOBS | {evidence.FORMAL_MODEL_JOB}
 """The required jobs of a repository that carries the Lean model."""
@@ -63,9 +63,9 @@ def test_an_advisory_job_never_fails_the_bundle() -> None:
         pytest.param(PASSING_GATE, {"gate": "success"}, "`lean` has no result", id="lean missing"),
         pytest.param(
             PASSING_GATE,
-            {**ALL_JOBS_PASSED, "mutants": "failure"},
-            "`mutants` result",
-            id="mutants failed",
+            {**ALL_JOBS_PASSED, "package": "failure"},
+            "`package` result",
+            id="package failed",
         ),
         pytest.param(
             PASSING_GATE,
@@ -90,9 +90,9 @@ def test_the_bundle_records_the_gate_file_and_every_job(tmp_path: Path) -> None:
     assert problems == []
     assert record["result"] == "passed"
     assert record["jobs"] == [
+        {"name": "crosshair", "result": "skipped"},
         {"name": "gate", "result": "success"},
         {"name": "lean", "result": "success"},
-        {"name": "mutants", "result": "skipped"},
     ]
     gate_record = cast("dict[str, object]", record["gate_evidence"])
     assert gate_record["sha256"] == hashlib.sha256(gate_file.read_bytes()).hexdigest()

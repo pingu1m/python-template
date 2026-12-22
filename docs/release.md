@@ -55,16 +55,17 @@ curl -s localhost:8000/accounts/account-1
 ## The watermark: "last fully verified"
 
 - `.github/workflows/verify-main.yml` runs on every push to `main`: the whole of `ci.yml` (gate,
-  `crosshair`, `store-integration`, `package`, `mutants` over the source files the push changed,
-  `lean` where the project has the Lean model, and the evidence bundle, called as a reusable workflow). The bundle records that
-  `mutants` result, so the evidence for `main` shows the mutation run that gated `verified`.
-- When every one of them succeeds, its last job fast-forwards the `verified` branch to that commit
+  `crosshair`, `store-integration`, `package`, `lean` where the project has the Lean model, and the
+  evidence bundle, called as a reusable workflow), and beside it `mutants` over the source files the
+  push changed. `mutants` holds nothing: what it finds turns the run red and is fixed forward
+  ([landing.md](landing.md#the-slow-lane)).
+- When every `ci.yml` job succeeds, its last job fast-forwards the `verified` branch to that commit
   through the GitHub API (`force: false`, so it can only move forward). On a failure it doesn't
   move, descendants can't deploy, and the revert-first rule applies
   ([delivery-metrics.md](delivery-metrics.md#roll-back-first)). Protect `verified` so only that
   workflow can move it ([repository-setup.md](repository-setup.md)).
 - A push with no earlier commit (a new project's first push) has nothing to diff, so its
-  `mutants` run tests no file; the template's own CI tested that code.
+  `mutants` run tests every source file.
 
 ### A new project's first merges
 
