@@ -34,7 +34,7 @@ or contradict `specs/`, ask at most five targeted questions in the issue, label 
 |---|---|---|---|
 | equivalence | no | only if it touches more than one module | machine evidence |
 | same contract | no | if it touches more than one module | machine evidence |
-| bug fix | no if the code is wrong; if the spec is wrong it is new behavior | no; a failing test first | machine evidence |
+| bug fix | no if the code is wrong; if the spec is wrong it is new behavior | no; show a test failing first | machine evidence |
 | new behavior | **yes, a separate spec PR merged first** | yes | spec owner (CODEOWNERS) |
 
 A spec PR changes `specs/` and `contracts/` only. A new spec is at `Status: draft` (evidence not
@@ -76,8 +76,25 @@ Every PR says which one it is (the PR template asks):
   property, or a characterization test committed before the change) and say which in the PR. A
   green type check or a tool's refactor is not evidence. One refactoring per commit.
 - **same contract**: new implementation, same spec; properties, laws and contracts must still pass.
-- **bug fix**: unchanged outside the defect; add a failing test first.
+- **bug fix**: unchanged outside the defect; show a test failing first ([Tests](#tests)).
 - **new behavior**: needs a spec change in `specs/` and a contract change in `contracts/`, which only a human approves.
+
+## Tests
+
+- Prove every change in the PR: a command, a temporary test, or before and after output. Proof is
+  not automatically a permanent test. Adding none is a normal result; say so and why.
+- Keep a new test only if you can finish this line in the PR: "Fails when ___, which types, lint
+  and existing tests miss, and which would hurt a user or their data." Evidence that a spec row or
+  a rule in this file asks for always stays.
+- Always keep one regression test for bugs in login, permissions, secrets, money, data loss,
+  migrations, stored formats, parsing or concurrency.
+- Take expected values from the spec, the issue or a hand calculation, never from what the code
+  returns. If spec and code disagree, report it. Don't pin today's behavior, except to guard a
+  refactor (equivalence); that test leaves with the refactor unless it earns its place above.
+- Extend the nearest test first. A new row must take a different branch or boundary. A new test
+  file needs a reason in the PR.
+- Never delete, skip, loosen or slow-list a test to get green. Leave it red, say why, and go on
+  with other work. Remove existing tests only in a cleanup PR that names what still covers each one.
 
 ## Rules the gate enforces
 
@@ -97,42 +114,33 @@ Every PR says which one it is (the PR template asks):
   commented-out code; no change-history comments; module constants have a docstring; the guard
   config stays; `tools/` uses the standard library only; no assertion that is always true; no
   mocks in `tests/core` (the core is pure: call it); doc and plan paths exist; a `Tier: cheap` plan
-  has Allowed files, Stop conditions and a Done when line per step; no invisible
-  (zero-width, bidirectional, tag) character in any file; agent, editor and git hooks run only
-  allowed commands; this file stays under 200 lines. Why:
-  [docs/test-quality.md](docs/test-quality.md).
+  has Allowed files, Stop conditions and a Done when line per step; no invisible characters; agent,
+  editor and git hooks run only allowed commands; this file is at most 200 lines ([why](docs/test-quality.md)).
 - Supply chain: `uv.lock` is used with `--locked` everywhere; `uv.toml` refuses releases younger
   than 7 days; pip-audit checks every locked package; every package's licence is on the allow-list
   (`licences`); zizmor checks the workflows (`workflows`). CI also runs gitleaks on each change.
 
 ## Write code like this
 
-The why behind these rules: [docs/functional-patterns.md](docs/functional-patterns.md) and
-[docs/code-quality.md](docs/code-quality.md). Adding business logic? Load the `decider-core` skill
-(`.claude/skills/decider-core/`) first. Turning an issue into a draft spec, reviewing a spec PR, or
-writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
+Why: [functional patterns](docs/functional-patterns.md), [code quality](docs/code-quality.md); a new
+domain: [domain modeling](docs/domain-modeling.md). Load the skill (`.claude/skills/`) first: business
+logic, `decider-core`; an issue into a draft spec, `spec-interview`; a spec PR, `spec-review`; a
+plan, `write-plan`; an alert or incident, `incident-rca`.
 
 - Every domain is event-sourced: state is a fold of events (required; this template is not for CRUD).
 - The core stays pure: `decide(state, command) -> events | error`, `evolve(state, event) -> state |
   error`. Time, ids and randomness come in as arguments.
 - Make wrong states unrepresentable: frozen dataclasses joined in unions, value types (ids
   included) that validate in `__post_init__`, never `NewType` in the core.
-  How to model a new domain: [docs/domain-modeling.md](docs/domain-modeling.md).
 - Business outcomes are returned values with stable codes, never exceptions. No bare or broad
   `except`; catch the specific error at the boundary that expects it.
-- Parse untrusted input at the edge with Pydantic in strict mode (`src/ledger/cli.py`); the core
-  only sees valid values.
-- Every invariant in `specs/` has a property or law.
+- Parse untrusted input at the edge with strict Pydantic (`src/ledger/cli.py`), never in the core.
 - Names follow PEP 8 and say what a thing is; no `Manager`, `Service`, `Helper`, `Util`.
-- Before writing a function, search for one that already does it and reuse it; agents measurably
-  re-implement existing logic.
+- Before writing a function, search for one that already does it and reuse it.
 - Don't refactor code the task doesn't need; keep the diff to the change you were asked for.
-- No feature flags. Don't add a flag, toggle or on/off switch for new behavior (runtime,
-  config, environment variable or build-time) unless the owner explicitly asks for one. Ship
-  the change itself, small and tested, and roll back by reverting. If you think a flag is
-  needed, say why and ask.
-- When a check fails, fix the code, never delete the behavior that triggered it. After a fix turns
-  the gate green, reread the diff for removed behavior.
+- No feature flags or toggles of any kind for new behavior unless the owner explicitly asks; ship
+  small and tested, revert to roll back. If you think a flag is needed, say why and ask.
+- When a check fails, fix the code, never delete the behavior it caught; once green, reread the diff.
 - Size limits are prompts to look, not targets. Extract a function only when it has a real name
   and one job; no one-line forwarders, no `part_two` helpers ([why](docs/code-quality.md)).
 
@@ -141,24 +149,17 @@ writing a plan? Load `spec-interview`, `spec-review` or `write-plan`.
 - One task per session and a fresh session per PR; never carry a session across PRs.
 - For a multi-step task, write `plans/<issue>-<slug>.md` first ([plans/README.md](plans/README.md));
   update its Progress section before a compaction or handoff; at the end, check the diff against it.
-- Write the plan for the tier that will implement it (`plans/README.md`). Don't over-specify for a
-  frontier implementer; don't under-specify for a cheap one.
-- Explore in a subagent that returns a short summary (at most about 2,000 tokens).
-- Keep MCP servers few; prefer CLI tools with trimmed output.
-- Don't edit `AGENTS.md`, `CLAUDE.md` or `.claude/` mid-session: it breaks the prompt cache, which
-  is most of the bill ([docs/agent-cost.md](docs/agent-cost.md)).
+- Write the plan for the tier that will implement it: less detail for frontier, more for cheap.
+- Explore in a subagent that returns at most about 2,000 tokens. Few MCP servers; prefer CLI tools.
+- Don't edit `AGENTS.md`, `CLAUDE.md` or `.claude/` mid-session: it breaks the prompt cache.
 - After two red gate runs in a row on one PR, stop, write the handoff in the plan, and re-plan.
-- Investigating an alert or incident? Load the `incident-rca` skill (`.claude/skills/incident-rca/`).
 
 ## Comments
 
-- **No comment by default.** A comment is only for a local, non-obvious reason the code can't
-  express. Every other "why" has a checked home: specs, contracts, ADRs, commit messages, names,
-  types and tests.
+- **No comment by default**, except a local, non-obvious reason the code can't express. Every other
+  "why" has a checked home: specs, contracts, ADRs, commit messages, names, types and tests.
 - Describe the **end state**, never the journey; no "added", "changed", "previously", "now uses".
-- Public modules, classes and functions get a docstring that is their contract: what it does, what
-  it returns, what it rejects. Private helpers usually need none.
-- Never commit commented-out code; delete it (git remembers).
+- Public modules, classes and functions get a docstring: what it does, returns and rejects.
 - Never keep two values in sync with a comment ("same as X"); give the value one home and import it.
 
 ## Owner-approved zones
